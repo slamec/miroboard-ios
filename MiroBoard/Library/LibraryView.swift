@@ -1,0 +1,285 @@
+import SwiftUI
+import PencilKit
+import UniformTypeIdentifiers
+
+struct OpenBoard: Identifiable { let id: String }
+
+struct LibraryView: View {
+    @EnvironmentObject private var store: LibraryStore
+    @State private var filter: LibraryFilter? = .all
+    @State private var search = ""
+    @AppStorage("sort") private var sort: BoardSort = .recent
+    @State private var open: OpenBoard?
+    @State private var importing = false
+    @State private var share: SharedFile?
+    @State private var message: String?
+
+    @State private var renamingBoard: BoardMeta?
+    @State private var renamingFolder: Folder?
+    @State private var creatingFolder = false
+    @State private var nameField = ""
+    @State private var deletingBoard: BoardMeta?
+    @State private var deletingFolder: Folder?
+    @State private var busy = false
+
+    private var current: LibraryFilter { filter ?? .all }
+    private var currentFolderID: String? { if case .folder(let f) = current { return f } else { return nil } }
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            NavigationStack {
+                grid
+                    .navigationTitle(title)
+                    .searchable(text: $search, placement: .toolbar, prompt: "Search boards")
+                    .toolbar { libraryToolbar }
+            }
+        }
+        .fullScreenCover(item: $open) { b in
+            BoardScreen(boardID: b.id).environmentObject(store)
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .json], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { importFiles(urls) }
+        }
+        .sheet(item: $share) { ShareSheet(url: $0.url).ignoresSafeArea() }
+        .alert("Rename Board", isPresented: Binding(get: { renamingBoard != nil }, set: { if !$0 { renamingBoard = nil } })) {
+            TextField("Name", text: $nameField)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") { if let b = renamingBoard { store.rename(b.id, to: nameField) } }
+        }
+        .alert(renamingFolder == nil ? "New Folder" : "Rename Folder",
+               isPresented: Binding(get: { creatingFolder || renamingFolder != nil }, set: { if !$0 { creatingFolder = false; renamingFolder = nil } })) {
+            TextField("Name", text: $nameField)
+            Button("Cancel", role: .cancel) {}
+            Button(renamingFolder == nil ? "Create" : "Rename") {
+                if let f = renamingFolder { store.renameFolder(f.id, to: nameField) }
+                else { let f = store.createFolder(nameField); filter = .folder(f.id) }
+            }
+        }
+        .confirmationDialog("Delete this board?", isPresented: Binding(get: { deletingBoard != nil }, set: { if !$0 { deletingBoard = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete Board", role: .destructive) { if let b = deletingBoard { store.delete(b.id) } }
+        } message: { Text("“\(deletingBoard?.name ?? "")” will be deleted. This can't be undone.") }
+        .confirmationDialog("Delete this folder?", isPresented: Binding(get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete Folder", role: .destructive) {
+                if let f = deletingFolder { store.deleteFolder(f.id); if currentFolderID == f.id { filter = .all } }
+            }
+        } message: { Text("Its boards stay, under Unfiled.") }
+        .toast($message)
+        .onAppear { store.ensureThumbnails() }
+    }
+
+    private var title: String {
+        switch current {
+        case .all: return "All Boards"
+        case .unfiled: return "Unfiled"
+        case .folder(let id): return store.folder(id)?.name ?? "Folder"
+        }
+    }
+
+    // MARK: Sidebar
+
+    private var sidebar: some View {
+        List(selection: $filter) {
+            Section {
+                Label("All Boards", systemImage: "square.grid.2x2")
+                    .badge(store.count(.all))
+                    .tag(LibraryFilter.all)
+                Label("Unfiled", systemImage: "tray")
+                    .badge(store.count(.unfiled))
+                    .tag(LibraryFilter.unfiled)
+                    .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: nil) }
+            }
+            Section("Folders") {
+                ForEach(store.folders) { f in
+                    Label(f.name, systemImage: "folder")
+                        .badge(store.count(.folder(f.id)))
+                        .tag(LibraryFilter.folder(f.id))
+                        .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: f.id) }
+                        .contextMenu {
+                            Button { nameField = f.name; renamingFolder = f } label: { Label("Rename", systemImage: "pencil") }
+                            Button(role: .destructive) { deletingFolder = f } label: { Label("Delete Folder", systemImage: "trash") }
+                        }
+                }
+                Button { nameField = ""; creatingFolder = true } label: {
+                    Label("New Folder", systemImage: "folder.badge.plus")
+                }
+                .accessibilityIdentifier("newFolder")
+            }
+        }
+        .navigationTitle("MiroBoard")
+        .safeAreaInset(edge: .bottom) {
+            Button { backup() } label: {
+                Label(busy ? "Preparing…" : "Back Up All Boards", systemImage: "arrow.down.doc")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .disabled(busy)
+            .padding(.horizontal, 20).padding(.vertical, 14)
+            .background(.bar)
+            .accessibilityIdentifier("backup")
+        }
+    }
+
+    private func moveBoards(_ ids: [String], to folder: String?) -> Bool {
+        for id in ids where store.board(id) != nil { store.move(id, to: folder) }
+        return !ids.isEmpty
+    }
+
+    // MARK: Boards
+
+    @ToolbarContentBuilder private var libraryToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                Picker("Sort by", selection: $sort) {
+                    ForEach(BoardSort.allCases) { Text($0.label).tag($0) }
+                }
+            } label: { Image(systemName: "arrow.up.arrow.down") }
+            .accessibilityLabel("Sort")
+            Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                .accessibilityIdentifier("import")
+            Button { newBoard() } label: { Label("New Board", systemImage: "plus") }
+                .accessibilityIdentifier("newBoard")
+        }
+    }
+
+    private var grid: some View {
+        let list = store.boards(for: current, search: search, sort: sort)
+        return ScrollView {
+            if list.isEmpty {
+                emptyState.padding(.top, 80)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 22)], spacing: 26) {
+                    ForEach(list) { b in
+                        BoardCard(board: b, thumb: store.thumbnail(b.id), version: store.thumbVersion[b.id] ?? 0)
+                            .onTapGesture { open = OpenBoard(id: b.id) }
+                            .draggable(b.id)
+                            .contextMenu { boardMenu(b) }
+                            .accessibilityIdentifier("card-\(b.name)")
+                    }
+                }
+                .padding(24)
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if search.isEmpty {
+            ContentUnavailableView {
+                Label("No boards here yet", systemImage: "rectangle.and.pencil.and.ellipsis")
+            } description: {
+                Text("Make a board, or import a PDF, a picture or a MiroBoard backup.")
+            } actions: {
+                Button("New Board") { newBoard() }.buttonStyle(.borderedProminent)
+            }
+        } else {
+            ContentUnavailableView.search(text: search)
+        }
+    }
+
+    @ViewBuilder private func boardMenu(_ b: BoardMeta) -> some View {
+        Button { open = OpenBoard(id: b.id) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+        Button { nameField = b.name; renamingBoard = b } label: { Label("Rename", systemImage: "pencil") }
+        Menu {
+            Button { store.move(b.id, to: nil) } label: { Label("Unfiled", systemImage: b.folder == nil ? "checkmark" : "tray") }
+            ForEach(store.folders) { f in
+                Button { store.move(b.id, to: f.id) } label: { Label(f.name, systemImage: b.folder == f.id ? "checkmark" : "folder") }
+            }
+        } label: { Label("Move to", systemImage: "folder") }
+        Button { if store.duplicate(b.id) != nil { message = "Duplicated" } } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+        Button { exportPDF(b) } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
+        Divider()
+        Button(role: .destructive) { deletingBoard = b } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    // MARK: Actions
+
+    private func newBoard() {
+        let b = store.createBoard(folder: currentFolderID)
+        open = OpenBoard(id: b.id)
+    }
+
+    private func exportPDF(_ b: BoardMeta) {
+        let (file, drawing) = store.loadBoard(b.id)
+        if let url = BoardRenderer.pdf(boards: [(b.id, b.name, file, drawing)], store: store, fileName: b.name) {
+            share = SharedFile(url: url)
+        } else {
+            message = "Couldn't make the PDF."
+        }
+    }
+
+    private func backup() {
+        busy = true
+        DispatchQueue.main.async {
+            defer { busy = false }
+            do { share = SharedFile(url: try Transfer.backup(store: store)) }
+            catch { message = "Couldn't make the backup." }
+        }
+    }
+
+    private func importFiles(_ urls: [URL]) {
+        var made: [BoardMeta] = []
+        var notes: [String] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let type = UTType(filenameExtension: url.pathExtension.lowercased())
+            if type?.conforms(to: .json) == true {
+                do {
+                    let r = try Transfer.restore(url, into: store)
+                    var parts: [String] = []
+                    if r.added > 0 { parts.append("\(r.added) board\(r.added == 1 ? "" : "s") added") }
+                    if r.updated > 0 { parts.append("\(r.updated) updated") }
+                    if r.kept > 0 { parts.append("\(r.kept) already up to date") }
+                    notes.append(parts.isEmpty ? "The backup has no boards." : "Restored: " + parts.joined(separator: ", "))
+                } catch {
+                    notes.append(error.localizedDescription)
+                }
+            } else if type?.conforms(to: .pdf) == true {
+                if let b = Transfer.importPDF(url, into: store, folder: currentFolderID) { made.append(b) }
+                else { notes.append("Couldn't open “\(url.lastPathComponent)”.") }
+            } else {
+                if let b = Transfer.importImage(url, into: store, folder: currentFolderID) { made.append(b) }
+                else { notes.append("Couldn't open “\(url.lastPathComponent)”.") }
+            }
+        }
+        if made.count == 1, notes.isEmpty { open = OpenBoard(id: made[0].id) }
+        else if !made.isEmpty { notes.insert("Imported \(made.count) boards", at: 0) }
+        if !notes.isEmpty { message = notes.joined(separator: " · ") }
+    }
+}
+
+struct BoardCard: View {
+    let board: BoardMeta
+    let thumb: UIImage?
+    let version: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Color(uiColor: Palette.canvas.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
+                if let t = thumb {
+                    Image(uiImage: t).resizable().scaledToFill()
+                } else {
+                    Image(systemName: "scribble.variable").font(.largeTitle).foregroundStyle(.tertiary)
+                }
+            }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.black.opacity(0.08)))
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+            .id(version)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(board.name).font(.headline).lineLimit(1)
+                Text(board.updatedDate, format: .relative(presentation: .named))
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 4)
+        }
+        .contentShape(Rectangle())
+    }
+}

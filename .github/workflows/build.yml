@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate the Xcode project
+        run: xcodegen generate
+      - name: Pick an iPad simulator
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          pads=[(rt,x) for rt,v in d.items() if 'iOS' in rt for x in v if 'iPad' in x['name']]
+          pads.sort(key=lambda p:(p[0], 'Air' in p[1]['name'], '13' in p[1]['name']))
+          print(pads[-1][1]['udid']); print(pads[-1][1]['name'], file=sys.stderr)")
+          echo "SIM=$ID" >> $GITHUB_ENV
+      - name: Build
+        run: |
+          set +e
+          xcodebuild build-for-testing -project MiroBoard.xcodeproj -scheme MiroBoard \
+            -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO > build.log 2>&1
+          status=$?
+          grep -E "error:|warning:" build.log | grep -v "appintentsmetadataprocessor" | sort -u | head -150
+          tail -5 build.log
+          exit $status
+      - name: Run the UI walkthrough
+        run: |
+          set +e
+          mkdir -p shots
+          TEST_RUNNER_SCREENSHOT_DIR="$PWD/shots" xcodebuild test-without-building -project MiroBoard.xcodeproj -scheme MiroBoard \
+            -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO -resultBundlePath results.xcresult > test.log 2>&1
+          status=$?
+          grep -E "error|failed|passed|XCTAssert|Test Case" test.log | head -80
+          ls shots
+          exit $status
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: |
+            shots
+            build.log
+            test.log

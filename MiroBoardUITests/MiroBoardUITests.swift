@@ -1,0 +1,105 @@
+import XCTest
+
+/// Walks through the app in the iPad simulator and saves screenshots along the way.
+final class MiroBoardUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private var step = 0
+
+    override func setUp() {
+        continueAfterFailure = true
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest"]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+    }
+
+    private func snap(_ name: String) {
+        step += 1
+        let shot = app.screenshot()
+        let a = XCTAttachment(screenshot: shot)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            let url = URL(fileURLWithPath: dir).appendingPathComponent(String(format: "%02d-%@.png", step, name))
+            try? shot.pngRepresentation.write(to: url)
+        }
+    }
+
+    private func tapMenuItem(_ title: String) {
+        let b = app.buttons[title].firstMatch
+        if b.waitForExistence(timeout: 3) { b.tap() } else { XCTFail("menu item \(title) missing") }
+    }
+
+    func testTour() throws {
+        XCTAssertTrue(app.staticTexts["Getting started"].waitForExistence(timeout: 10), "sample board card")
+        sleep(1)
+        snap("library")
+
+        // Open the sample board.
+        app.staticTexts["Getting started"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10), "board opened")
+        sleep(2)
+        snap("sample-board")
+
+        // Draw with a finger (the simulator has no Pencil).
+        app.buttons["more"].tap()
+        tapMenuItem("Draw with Finger")
+        sleep(1)
+        let win = app.windows.firstMatch
+        let a = win.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.72))
+        let b = win.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.80))
+        a.press(forDuration: 0.1, thenDragTo: b)
+        let c = win.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.86))
+        let d = win.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.66))
+        c.press(forDuration: 0.1, thenDragTo: d)
+        sleep(1)
+        snap("drawing")
+        XCTAssertTrue(app.buttons["Undo"].isEnabled, "undo is available after drawing")
+
+        // Add a sticky note and type into it.
+        app.buttons["add"].tap()
+        tapMenuItem("Sticky Note")
+        sleep(1)
+        app.typeText("Typed in the simulator")
+        sleep(1)
+        snap("note")
+
+        // Add a shape.
+        app.buttons["add"].tap()
+        tapMenuItem("Shape")
+        tapMenuItem("Star")
+        sleep(1)
+        snap("shape")
+
+        // Background lines.
+        app.buttons["more"].tap()
+        tapMenuItem("Lines")
+        sleep(1)
+        snap("lines")
+
+        // Back to the library: the preview shows the new work.
+        app.buttons["back"].tap()
+        sleep(2)
+        snap("library-after")
+
+        // A new folder.
+        app.buttons["newFolder"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.typeText("Work")
+        app.alerts.buttons["Create"].tap()
+        sleep(1)
+        snap("folder")
+
+        // A new board, opened straight away.
+        app.buttons["newBoard"].tap()
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("new-board")
+        app.buttons["back"].tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Untitled"].waitForExistence(timeout: 5), "new board listed in the folder")
+        snap("folder-with-board")
+    }
+}
