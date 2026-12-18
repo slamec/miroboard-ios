@@ -1,0 +1,15 @@
+:root{color-scheme:light dark;--bg:#fbfaf8;--ink:#22201d;--muted:#6b6660;--accent:#e8601c;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#191816;--ink:#efece6;--muted:#a19b93;--card:#24221f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif}
+main{max-width:720px;margin:0 auto;padding:48px 20px 80px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:28px}
+header img{width:56px;height:56px;border-radius:13px}
+header a{color:inherit;text-decoration:none;font-weight:700;font-size:20px}
+h1{font-size:38px;line-height:1.1;margin:0 0 12px}
+h2{font-size:21px;margin:34px 0 8px}
+p,li{color:var(--ink)}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+.card{background:var(--card);border-radius:16px;padding:20px 22px;margin:18px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+nav{margin-top:40px;display:flex;gap:20px;font-size:15px}
