@@ -82,7 +82,7 @@ final class MiroBoardUITests: XCTestCase {
         tapMenuItem("Sticky Note")
         sleep(2)
         snap("note-before-typing")
-        typeOnKeyboard("hello from the simulator")
+        typeOnKeyboard("hello")
         sleep(1)
         snap("note")
 
