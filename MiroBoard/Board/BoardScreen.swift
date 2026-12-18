@@ -160,7 +160,7 @@ struct BoardScreen: View {
         }
         .disabled(!enabled)
         .accessibilityLabel(label)
-        .accessibilityIdentifier(label)
+        .accessibilityIdentifier("tb-" + label)
     }
 
     private func modeButton(_ m: BoardCanvas.Mode, _ symbol: String, _ label: String) -> some View {
@@ -172,7 +172,7 @@ struct BoardScreen: View {
                 .foregroundStyle(on ? Color.accentColor : Color.primary)
         }
         .accessibilityLabel(label)
-        .accessibilityIdentifier(label)
+        .accessibilityIdentifier("tb-" + label)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

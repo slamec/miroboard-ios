@@ -65,7 +65,7 @@ final class MiroBoardUITests: XCTestCase {
         c.press(forDuration: 0.1, thenDragTo: d)
         sleep(1)
         snap("drawing")
-        XCTAssertTrue(app.buttons["Undo"].isEnabled, "undo is available after drawing")
+        XCTAssertTrue(app.buttons["tb-Undo"].firstMatch.isEnabled, "undo is available after drawing")
 
         // Add a sticky note and type into it.
         press("add")
