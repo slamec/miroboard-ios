@@ -26,6 +26,14 @@ final class MiroBoardUITests: XCTestCase {
         }
     }
 
+    /// Taps a toolbar button by its position on screen (Apple's pen palette window sits over the
+    /// board, which makes the accessibility check think the toolbar is covered).
+    private func press(_ id: String) {
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "button \(id)")
+        b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
     private func tapMenuItem(_ title: String) {
         let b = app.buttons[title].firstMatch
         if b.waitForExistence(timeout: 3) { b.tap(); return }
@@ -45,7 +53,7 @@ final class MiroBoardUITests: XCTestCase {
         snap("sample-board")
 
         // Draw with a finger (the simulator has no Pencil).
-        app.buttons["more"].tap()
+        press("more")
         tapMenuItem("Draw with Finger")
         sleep(1)
         let win = app.windows.firstMatch
@@ -60,7 +68,7 @@ final class MiroBoardUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].isEnabled, "undo is available after drawing")
 
         // Add a sticky note and type into it.
-        app.buttons["add"].tap()
+        press("add")
         tapMenuItem("Sticky Note")
         sleep(1)
         app.typeText("Typed in the simulator")
@@ -68,20 +76,20 @@ final class MiroBoardUITests: XCTestCase {
         snap("note")
 
         // Add a shape.
-        app.buttons["add"].tap()
+        press("add")
         tapMenuItem("Shape")
         tapMenuItem("Star")
         sleep(1)
         snap("shape")
 
         // Background lines.
-        app.buttons["more"].tap()
+        press("more")
         tapMenuItem("Lines")
         sleep(1)
         snap("lines")
 
         // Back to the library: the preview shows the new work.
-        app.buttons["back"].tap()
+        press("back")
         sleep(2)
         snap("library-after")
 
@@ -99,7 +107,7 @@ final class MiroBoardUITests: XCTestCase {
         XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5))
         sleep(1)
         snap("new-board")
-        app.buttons["back"].tap()
+        press("back")
         sleep(1)
         XCTAssertTrue(app.staticTexts["Untitled"].waitForExistence(timeout: 5), "new board listed in the folder")
         snap("folder-with-board")
