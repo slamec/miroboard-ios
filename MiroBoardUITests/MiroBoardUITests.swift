@@ -8,9 +8,49 @@ final class MiroBoardUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
-        app.launchArguments = ["-uitest"]
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func launch(_ args: [String]) {
+        app.launchArguments = ["-uitest"] + args
         app.launch()
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// The pictures for the App Store, with sample boards.
+    func testStoreScreenshots() throws {
+        launch(["-demo", "-unlocked"])
+        XCTAssertTrue(app.staticTexts["Q1 planning"].waitForExistence(timeout: 15))
+        sleep(2)
+        snap("store-library")
+        for name in ["Q1 planning", "Kitchen renovation", "Lisbon weekend", "Sketchbook"] {
+            let card = app.staticTexts[name].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5), name)
+            card.tap()
+            XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10))
+            sleep(3)
+            snap("store-" + name.lowercased().replacingOccurrences(of: " ", with: "-"))
+            press("back")
+            sleep(2)
+        }
+    }
+
+    /// After the free boards, making another one asks to unlock.
+    func testFreeLimit() throws {
+        launch([])
+        XCTAssertTrue(app.staticTexts["Getting started"].waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            press("newBoard")
+            XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5))
+            press("back")
+            sleep(1)
+        }
+        press("newBoard")
+        XCTAssertTrue(app.staticTexts["Unlock unlimited boards"].waitForExistence(timeout: 5), "unlock sheet shown")
+        sleep(1)
+        snap("unlock")
+        XCTAssertFalse(app.buttons["back"].exists, "no fourth board was made")
     }
 
     private func snap(_ name: String) {
@@ -52,6 +92,7 @@ final class MiroBoardUITests: XCTestCase {
     }
 
     func testTour() throws {
+        launch([])
         XCTAssertTrue(app.staticTexts["Getting started"].waitForExistence(timeout: 10), "sample board card")
         sleep(1)
         snap("library")

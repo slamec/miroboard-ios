@@ -7,8 +7,12 @@ struct OpenBoard: Identifiable { let id: String }
 struct LibraryView: View {
     @EnvironmentObject private var store: LibraryStore
     @EnvironmentObject private var autoBackup: AutoBackup
+    @EnvironmentObject private var unlock: Unlock
+    @State private var showUnlock = false
     @State private var showBackups = false
     @State private var filter: LibraryFilter? = .all
+    @State private var compactColumn: NavigationSplitViewColumn = .detail
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var search = ""
     @AppStorage("sort") private var sort: BoardSort = .recent
     @State private var open: OpenBoard?
@@ -28,7 +32,7 @@ struct LibraryView: View {
     private var currentFolderID: String? { if case .folder(let f) = current { return f } else { return nil } }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(preferredCompactColumn: $compactColumn) {
             sidebar
         } detail: {
             NavigationStack {
@@ -41,6 +45,7 @@ struct LibraryView: View {
         .fullScreenCover(item: $open, onDismiss: { autoBackup.boardOpen = false; autoBackup.backup(store: store) }) { b in
             BoardScreen(boardID: b.id).environmentObject(store)
         }
+        .sheet(isPresented: $showUnlock) { UnlockSheet().environmentObject(unlock) }
         .sheet(isPresented: $showBackups) {
             BackupSettings().environmentObject(store).environmentObject(autoBackup)
         }
@@ -118,6 +123,20 @@ struct LibraryView: View {
         }
         .navigationTitle("MiroBoard")
         .safeAreaInset(edge: .bottom) {
+          VStack(spacing: 0) {
+            if !unlock.unlocked {
+                Button { showUnlock = true } label: {
+                    HStack {
+                        Label("Free version", systemImage: "sparkles")
+                        Spacer()
+                        Text("\(min(store.boards.count, Unlock.freeBoards)) of \(Unlock.freeBoards) boards").foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 20).padding(.top, 12)
+                .accessibilityIdentifier("freeVersion")
+            }
             Button { showBackups = true } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Label("Backups", systemImage: autoBackup.isOn ? "icloud.and.arrow.up" : "arrow.down.doc")
@@ -137,8 +156,9 @@ struct LibraryView: View {
             .foregroundStyle(.secondary)
             .disabled(busy)
             .padding(.horizontal, 20).padding(.vertical, 14)
-            .background(.bar)
             .accessibilityIdentifier("backup")
+          }
+          .background(.bar)
         }
     }
 
@@ -170,7 +190,8 @@ struct LibraryView: View {
             if list.isEmpty {
                 emptyState.padding(.top, 80)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 22)], spacing: 26) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 210, maximum: 300), spacing: sizeClass == .compact ? 16 : 22)],
+                          spacing: sizeClass == .compact ? 20 : 26) {
                     ForEach(list) { b in
                         BoardCard(board: b, thumb: store.thumbnail(b.id), version: store.thumbVersion[b.id] ?? 0)
                             .onTapGesture { open = OpenBoard(id: b.id) }
@@ -179,7 +200,7 @@ struct LibraryView: View {
                             .accessibilityIdentifier("card-\(b.name)")
                     }
                 }
-                .padding(24)
+                .padding(sizeClass == .compact ? 16 : 24)
             }
         }
         .background(Color(uiColor: .systemGroupedBackground))
@@ -208,7 +229,10 @@ struct LibraryView: View {
                 Button { store.move(b.id, to: f.id) } label: { Label(f.name, systemImage: b.folder == f.id ? "checkmark" : "folder") }
             }
         } label: { Label("Move to", systemImage: "folder") }
-        Button { if store.duplicate(b.id) != nil { message = "Duplicated" } } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+        Button {
+            guard unlock.allowsBoard(count: store.boards.count) else { showUnlock = true; return }
+            if store.duplicate(b.id) != nil { message = "Duplicated" }
+        } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         Button { exportPDF(b) } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
         Divider()
         Button(role: .destructive) { deletingBoard = b } label: { Label("Delete", systemImage: "trash") }
@@ -217,6 +241,7 @@ struct LibraryView: View {
     // MARK: Actions
 
     private func newBoard() {
+        guard unlock.allowsBoard(count: store.boards.count) else { showUnlock = true; return }
         let b = store.createBoard(folder: currentFolderID)
         open = OpenBoard(id: b.id)
     }
@@ -257,6 +282,8 @@ struct LibraryView: View {
                 } catch {
                     notes.append(error.localizedDescription)
                 }
+            } else if !unlock.allowsBoard(count: store.boards.count) {
+                showUnlock = true
             } else if type?.conforms(to: .pdf) == true {
                 if let b = Transfer.importPDF(url, into: store, folder: currentFolderID) { made.append(b) }
                 else { notes.append("Couldn't open “\(url.lastPathComponent)”.") }

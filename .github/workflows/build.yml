@@ -11,22 +11,38 @@ on:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: ipad
+            # Prefer the 13-inch iPad Pro: its screenshots are the size the App Store asks for.
+            prefer: "iPad Pro 13|iPad Air 13|iPad Pro|iPad Air|iPad"
+            only: ""
+          - device: iphone
+            prefer: "Pro Max|Plus|iPhone"
+            only: "-only-testing:MiroBoardUITests/MiroBoardUITests/testStoreScreenshots -only-testing:MiroBoardUITests/MiroBoardUITests/testFreeLimit"
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate the Xcode project
         run: xcodegen generate
-      - name: Pick an iPad simulator
+      - name: Pick a simulator
         run: |
           xcodebuild -version
           ID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
+          prefs='${{ matrix.prefer }}'.split('|')
           d=json.load(sys.stdin)['devices']
-          pads=[(rt,x) for rt,v in d.items() if 'iOS' in rt for x in v if 'iPad' in x['name']]
-          pads.sort(key=lambda p:(p[0], 'Air' in p[1]['name'], '13' in p[1]['name']))
-          print(pads[-1][1]['udid']); print(pads[-1][1]['name'], file=sys.stderr)")
+          devs=[(rt,x) for rt,v in d.items() if 'iOS' in rt for x in v]
+          for p in prefs:
+              m=[(rt,x) for rt,x in devs if p in x['name'] and x['name'].startswith('${{ matrix.device == 'ipad' && 'iPad' || 'iPhone' }}')]
+              if m:
+                  m.sort(key=lambda t:t[0]); rt,x=m[-1]
+                  print(x['udid']); print(x['name'], rt, file=sys.stderr); break
+          ")
           echo "SIM=$ID" >> $GITHUB_ENV
       - name: Build
         run: |
@@ -37,32 +53,23 @@ jobs:
           grep -E "error:|warning:" build.log | grep -v "appintentsmetadataprocessor" | sort -u | head -150
           tail -5 build.log
           exit $status
-      - name: Run the UI walkthrough
+      - name: Run the UI tests
         run: |
           set +e
           mkdir -p shots
           TEST_RUNNER_SCREENSHOT_DIR="$PWD/shots" xcodebuild test-without-building -project MiroBoard.xcodeproj -scheme MiroBoard \
-            -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO -resultBundlePath results.xcresult > test.log 2>&1
+            -destination "id=$SIM" ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO -resultBundlePath results.xcresult > test.log 2>&1
           status=$?
-          grep -E "t = |error|failed|passed|XCTAssert|Test Case" test.log | head -200
+          grep -E "t = |error|failed|passed|XCTAssert|Test Case" test.log | head -300
           ls shots
           exit $status
-      - name: Publish screenshots to the ci-results branch
+      - name: Publish screenshots to a results branch
         if: always()
         run: |
           mkdir -p /tmp/out && cp -r shots build.log test.log /tmp/out/ 2>/dev/null || true
           cd /tmp/out
-          git init -q -b ci-results
+          git init -q -b ci-results-${{ matrix.device }}
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           echo "${{ github.sha }}" > commit.txt
           git add -A && git commit -qm "Results for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-results
-      - name: Upload results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: results
-          path: |
-            shots
-            build.log
-            test.log
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-results-${{ matrix.device }}

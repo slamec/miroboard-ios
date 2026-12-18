@@ -4,13 +4,17 @@ import SwiftUI
 struct MiroBoardApp: App {
     @StateObject private var store: LibraryStore = {
         // UI tests start from an empty library each time.
-        if ProcessInfo.processInfo.arguments.contains("-uitest") {
-            return LibraryStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("uitest-" + UUID().uuidString))
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uitest") {
+            let s = LibraryStore(root: FileManager.default.temporaryDirectory.appendingPathComponent("uitest-" + UUID().uuidString))
+            if args.contains("-demo") { DemoContent.create(in: s) }
+            return s
         }
         return LibraryStore()
     }()
 
     @StateObject private var backup = AutoBackup()
+    @StateObject private var unlock = Unlock()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -18,6 +22,7 @@ struct MiroBoardApp: App {
             LibraryView()
                 .environmentObject(store)
                 .environmentObject(backup)
+                .environmentObject(unlock)
                 .tint(Color(uiColor: Palette.accent))
         }
         .onChange(of: phase) { p in

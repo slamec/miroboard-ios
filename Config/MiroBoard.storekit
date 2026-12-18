@@ -1,0 +1,33 @@
+{
+  "identifier" : "5C1D3E8A",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : true,
+      "internalID" : "6E2A9B41",
+      "localizations" : [
+        {
+          "description" : "Unlimited boards and folders",
+          "displayName" : "Unlock MiroBoard",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "cz.kopecky.miroboard.unlock",
+      "referenceName" : "Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

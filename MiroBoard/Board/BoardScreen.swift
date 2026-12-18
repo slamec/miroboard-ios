@@ -40,6 +40,7 @@ struct BoardCanvasView: UIViewControllerRepresentable {
 struct BoardScreen: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let boardID: String
 
     @StateObject private var model = BoardModel()
@@ -47,6 +48,8 @@ struct BoardScreen: View {
     @State private var renaming = false
     @State private var nameField = ""
     @State private var photos: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
+    private var compact: Bool { sizeClass == .compact }
     @State private var share: SharedFile?
     @State private var message: String?
 
@@ -61,6 +64,7 @@ struct BoardScreen: View {
         }
         .onAppear { title = store.board(boardID)?.name ?? "Untitled" }
         .onChange(of: photos) { items in loadPhotos(items) }
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .sheet(item: $share) { ShareSheet(url: $0.url).ignoresSafeArea() }
         .alert("Rename Board", isPresented: $renaming) {
             TextField("Name", text: $nameField)
@@ -91,7 +95,7 @@ struct BoardScreen: View {
                         .font(.headline)
                         .lineLimit(1)
                         .padding(.trailing, 14)
-                        .frame(maxWidth: 320, alignment: .leading)
+                        .frame(maxWidth: compact ? 120 : 320, alignment: .leading)
                 }
                 .foregroundStyle(.primary)
                 .accessibilityIdentifier("title")
@@ -102,11 +106,24 @@ struct BoardScreen: View {
 
             HStack(spacing: 2) {
                 iconButton("arrow.uturn.backward", "Undo", enabled: model.canUndo) { model.canvas?.undo() }
-                iconButton("arrow.uturn.forward", "Redo", enabled: model.canRedo) { model.canvas?.redo() }
-                divider
-                modeButton(.draw, "pencil.tip", "Draw")
-                modeButton(.select, "hand.point.up.left", "Select")
-                divider
+                if compact {
+                    // One button that switches between drawing and selecting.
+                    let drawing = model.mode == .draw
+                    Button { model.canvas?.setMode(drawing ? .select : .draw) } label: {
+                        Image(systemName: drawing ? "pencil.tip" : "hand.point.up.left")
+                            .frame(width: 40, height: 34)
+                            .background(Color.accentColor.opacity(0.18), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .accessibilityLabel(drawing ? "Drawing. Switch to Select" : "Selecting. Switch to Draw")
+                    .accessibilityIdentifier("tb-Mode")
+                } else {
+                    iconButton("arrow.uturn.forward", "Redo", enabled: model.canRedo) { model.canvas?.redo() }
+                    divider
+                    modeButton(.draw, "pencil.tip", "Draw")
+                    modeButton(.select, "hand.point.up.left", "Select")
+                    divider
+                }
                 Menu {
                     Button { model.canvas?.addNote() } label: { Label("Sticky Note", systemImage: "note.text") }
                     Button { model.canvas?.addText() } label: { Label("Text", systemImage: "textformat") }
@@ -115,18 +132,18 @@ struct BoardScreen: View {
                             Button { model.canvas?.addShape(k) } label: { Label(k.label, systemImage: k.symbol) }
                         }
                     } label: { Label("Shape", systemImage: "square.on.circle") }
+                    Button { pickingPhotos = true } label: { Label("Photo", systemImage: "photo") }
                     Button { model.canvas?.paste(at: nil) } label: { Label("Paste", systemImage: "doc.on.clipboard") }
                 } label: {
                     Image(systemName: "plus").frame(width: 40, height: 40)
                 }
                 .accessibilityIdentifier("add")
                 .accessibilityLabel("Add")
-                PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .images) {
-                    Image(systemName: "photo").frame(width: 40, height: 40)
-                }
-                .accessibilityIdentifier("photos")
-                .accessibilityLabel("Add photos")
                 Menu {
+                    if compact {
+                        Button { model.canvas?.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                            .disabled(!model.canRedo)
+                    }
                     Picker("Background", selection: Binding(get: { model.background }, set: { model.canvas?.setBackground($0) })) {
                         ForEach(BoardBackground.allCases) { Text($0.label).tag($0) }
                     }
