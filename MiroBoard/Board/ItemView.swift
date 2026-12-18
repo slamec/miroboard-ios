@@ -164,8 +164,21 @@ final class ItemView: UIView, UITextViewDelegate {
         updateSelection()
         tv.isEditable = true
         tv.isSelectable = true
-        tv.becomeFirstResponder()
-        tv.selectedRange = NSRange(location: (tv.text as NSString).length, length: 0)
+        focus(tv, tries: 6)
+    }
+
+    /// Asks for the keyboard. A menu that is still closing (the + menu) takes focus back,
+    /// so this waits a moment and tries again until the text box has it.
+    private func focus(_ tv: UITextView, tries: Int) {
+        guard isEditing else { return }
+        if tv.isFirstResponder || tv.becomeFirstResponder() {
+            tv.selectedRange = NSRange(location: (tv.text as NSString).length, length: 0)
+        }
+        guard tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self, weak tv] in
+            guard let self = self, let tv = tv, self.isEditing, !tv.isFirstResponder else { return }
+            self.focus(tv, tries: tries - 1)
+        }
     }
 
     func endEditing() {
