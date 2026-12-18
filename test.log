@@ -1,0 +1,545 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project MiroBoard.xcodeproj -scheme MiroBoard -destination id=ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A CODE_SIGNING_ALLOWED=NO -resultBundlePath results.xcresult
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/Users/runner/work/miroboard-ios/miroboard-ios/results.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A, OS:26.2, name:iPad Pro 13-inch (M4) }
+{ platform:iOS Simulator, arch:x86_64, id:ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A, OS:26.2, name:iPad Pro 13-inch (M4) }
+2026-12-18 17:12:31.812608+0000 MiroBoardUITests-Runner[3861:16990] [UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-18 17:12:31.850722+0000 MiroBoardUITests-Runner[3861:16990] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-18 17:13:01.928.
+Test Suite 'MiroBoardUITests.xctest' started at 2026-12-18 17:13:01.929.
+Test Suite 'MiroBoardUITests' started at 2026-12-18 17:13:01.929.
+Test Case '-[MiroBoardUITests.MiroBoardUITests testFreeLimit]' started.
+    t =     0.00s Start Test at 2026-12-18 17:13:01.930
+    t =     1.89s Set Up
+    t =     2.00s     Setting device orientation to Portrait
+    t =     2.04s         Device orientation changed to Portrait
+    t =     2.19s         Wait for com.apple.DocumentManager.DockFolderViewService to idle
+    t =     2.30s         Wait for com.apple.springboard to idle
+    t =     2.84s Open cz.kopecky.miroboard
+    t =     2.84s     Launch cz.kopecky.miroboard
+    t =    18.65s         Setting up automation session
+    t =    18.75s         Wait for cz.kopecky.miroboard to idle
+    t =    49.27s Waiting 15.0s for "Getting started" StaticText to exist
+    t =    50.35s     Checking `Expect predicate `existsNoRetry == 1` for object "Getting started" StaticText`
+    t =    50.36s         Checking existence of `"Getting started" StaticText`
+    t =    50.96s Waiting 5.0s for "newBoard" Button to exist
+    t =    51.97s     Checking `Expect predicate `existsNoRetry == 1` for object "newBoard" Button`
+    t =    51.97s         Checking existence of `"newBoard" Button`
+    t =    53.20s Tap "newBoard" Button[0.50, 0.50]
+    t =    53.20s     Wait for cz.kopecky.miroboard to idle
+    t =    53.21s     Find the "newBoard" Button
+    t =    53.30s     Check for interrupting elements affecting "newBoard" Button
+    t =    53.56s         Wait for com.apple.springboard to idle
+    t =    53.76s     Synthesize event
+    t =    53.76s         Find the "newBoard" Button
+    t =    53.85s         Find the "newBoard" Button
+    t =    53.95s         Find the "newBoard" Button
+    t =    54.60s     Wait for cz.kopecky.miroboard to idle
+    t =    55.59s Waiting 5.0s for "back" Button to exist
+    t =    56.65s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    56.66s         Checking existence of `"back" Button`
+    t =    57.65s Waiting 5.0s for "back" Button to exist
+    t =    58.74s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    58.74s         Checking existence of `"back" Button`
+    t =    58.94s Tap "back" Button[0.50, 0.50]
+    t =    58.94s     Wait for cz.kopecky.miroboard to idle
+    t =    58.99s     Find the "back" Button
+    t =    59.24s     Check for interrupting elements affecting "back" Button
+    t =    59.61s         Wait for com.apple.springboard to idle
+    t =    59.72s     Synthesize event
+    t =    59.72s         Find the "back" Button
+    t =    59.99s         Find the "back" Button
+    t =    60.31s         Find the "back" Button
+    t =    61.24s     Wait for cz.kopecky.miroboard to idle
+    t =    63.14s Waiting 5.0s for "newBoard" Button to exist
+    t =    64.16s     Checking `Expect predicate `existsNoRetry == 1` for object "newBoard" Button`
+    t =    64.16s         Checking existence of `"newBoard" Button`
+    t =    64.29s Tap "newBoard" Button[0.50, 0.50]
+    t =    64.29s     Wait for cz.kopecky.miroboard to idle
+    t =    64.30s     Find the "newBoard" Button
+    t =    64.44s     Check for interrupting elements affecting "newBoard" Button
+    t =    64.63s         Wait for com.apple.springboard to idle
+    t =    64.69s     Synthesize event
+    t =    64.69s         Find the "newBoard" Button
+    t =    64.98s         Find the "newBoard" Button
+    t =    65.15s         Find the "newBoard" Button
+    t =    65.56s     Wait for cz.kopecky.miroboard to idle
+    t =    65.74s Waiting 5.0s for "back" Button to exist
+    t =    66.78s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    66.79s         Checking existence of `"back" Button`
+    t =    67.10s Waiting 5.0s for "back" Button to exist
+    t =    68.11s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    68.11s         Checking existence of `"back" Button`
+    t =    68.41s Tap "back" Button[0.50, 0.50]
+    t =    68.41s     Wait for cz.kopecky.miroboard to idle
+    t =    68.41s     Find the "back" Button
+    t =    68.44s     Check for interrupting elements affecting "back" Button
+    t =    68.60s         Wait for com.apple.springboard to idle
+    t =    68.67s     Synthesize event
+    t =    68.67s         Find the "back" Button
+    t =    68.77s         Find the "back" Button
+    t =    68.85s         Find the "back" Button
+    t =    69.46s     Wait for cz.kopecky.miroboard to idle
+    t =    70.87s Waiting 5.0s for "newBoard" Button to exist
+    t =    71.93s     Checking `Expect predicate `existsNoRetry == 1` for object "newBoard" Button`
+    t =    71.93s         Checking existence of `"newBoard" Button`
+    t =    72.59s Tap "newBoard" Button[0.50, 0.50]
+    t =    72.59s     Wait for cz.kopecky.miroboard to idle
+    t =    72.59s     Find the "newBoard" Button
+    t =    73.11s     Check for interrupting elements affecting "newBoard" Button
+    t =    73.23s         Wait for com.apple.springboard to idle
+    t =    73.30s     Synthesize event
+    t =    73.30s         Find the "newBoard" Button
+    t =    73.38s         Find the "newBoard" Button
+    t =    73.44s         Find the "newBoard" Button
+    t =    73.83s     Wait for cz.kopecky.miroboard to idle
+    t =    74.19s Waiting 5.0s for "Unlock unlimited boards" StaticText to exist
+    t =    75.20s     Checking `Expect predicate `existsNoRetry == 1` for object "Unlock unlimited boards" StaticText`
+    t =    75.20s         Checking existence of `"Unlock unlimited boards" StaticText`
+    t =    76.45s Find the Target Application 'cz.kopecky.miroboard'
+    t =    77.31s Added attachment named 'unlock'
+    t =    77.36s Checking existence of `"back" Button`
+    t =    77.56s Tear Down
+Test Case '-[MiroBoardUITests.MiroBoardUITests testFreeLimit]' passed (78.116 seconds).
+Test Case '-[MiroBoardUITests.MiroBoardUITests testStoreScreenshots]' started.
+    t =     0.00s Start Test at 2026-12-18 17:14:20.052
+    t =     0.13s Set Up
+    t =     0.13s     Setting device orientation to Portrait
+    t =     0.17s         Wait for cz.kopecky.miroboard to idle
+    t =     0.18s         Wait for com.apple.springboard to idle
+    t =     0.21s Open cz.kopecky.miroboard
+    t =     0.21s     Launch cz.kopecky.miroboard
+    t =     0.21s         Terminate cz.kopecky.miroboard:4720
+    t =     4.36s         Setting up automation session
+    t =     8.59s         Wait for cz.kopecky.miroboard to idle
+    t =    14.31s Waiting 15.0s for "Q1 planning" StaticText to exist
+    t =    15.33s     Checking `Expect predicate `existsNoRetry == 1` for object "Q1 planning" StaticText`
+    t =    15.33s         Checking existence of `"Q1 planning" StaticText`
+    t =    18.23s Find the Target Application 'cz.kopecky.miroboard'
+    t =    18.75s Added attachment named 'store-library'
+    t =    18.75s Waiting 5.0s for "Q1 planning" StaticText to exist
+    t =    19.77s     Checking `Expect predicate `existsNoRetry == 1` for object "Q1 planning" StaticText`
+    t =    19.78s         Checking existence of `"Q1 planning" StaticText`
+    t =    19.92s Tap "Q1 planning" StaticText
+    t =    19.92s     Wait for cz.kopecky.miroboard to idle
+    t =    19.93s     Find the "Q1 planning" StaticText
+    t =    20.14s     Check for interrupting elements affecting "card-Q1 planning" StaticText
+    t =    20.27s         Wait for com.apple.springboard to idle
+    t =    20.32s     Synthesize event
+    t =    20.67s     Wait for cz.kopecky.miroboard to idle
+    t =    21.06s Waiting 10.0s for "back" Button to exist
+    t =    22.11s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    22.11s         Checking existence of `"back" Button`
+    t =    25.48s Find the Target Application 'cz.kopecky.miroboard'
+    t =    26.09s Added attachment named 'store-q1-planning'
+    t =    26.10s Waiting 5.0s for "back" Button to exist
+    t =    27.13s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    27.13s         Checking existence of `"back" Button`
+    t =    27.22s Tap "back" Button[0.50, 0.50]
+    t =    27.22s     Wait for cz.kopecky.miroboard to idle
+    t =    27.22s     Find the "back" Button
+    t =    27.32s     Check for interrupting elements affecting "back" Button
+    t =    27.56s         Wait for com.apple.springboard to idle
+    t =    27.64s     Synthesize event
+    t =    27.66s         Find the "back" Button
+    t =    27.86s         Find the "back" Button
+    t =    27.97s         Find the "back" Button
+    t =    28.43s     Wait for cz.kopecky.miroboard to idle
+    t =    31.51s Waiting 5.0s for "Kitchen renovation" StaticText to exist
+    t =    32.53s     Checking `Expect predicate `existsNoRetry == 1` for object "Kitchen renovation" StaticText`
+    t =    32.54s         Checking existence of `"Kitchen renovation" StaticText`
+    t =    33.06s Tap "Kitchen renovation" StaticText
+    t =    33.06s     Wait for cz.kopecky.miroboard to idle
+    t =    33.07s     Find the "Kitchen renovation" StaticText
+    t =    33.33s     Check for interrupting elements affecting "card-Kitchen renovation" StaticText
+    t =    33.55s         Wait for com.apple.springboard to idle
+    t =    33.60s     Synthesize event
+    t =    33.95s     Wait for cz.kopecky.miroboard to idle
+    t =    34.07s Waiting 10.0s for "back" Button to exist
+    t =    35.09s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    35.09s         Checking existence of `"back" Button`
+    t =    38.60s Find the Target Application 'cz.kopecky.miroboard'
+    t =    39.05s Added attachment named 'store-kitchen-renovation'
+    t =    39.05s Waiting 5.0s for "back" Button to exist
+    t =    40.06s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    40.07s         Checking existence of `"back" Button`
+    t =    40.32s Tap "back" Button[0.50, 0.50]
+    t =    40.32s     Wait for cz.kopecky.miroboard to idle
+    t =    40.33s     Find the "back" Button
+    t =    40.44s     Check for interrupting elements affecting "back" Button
+    t =    40.61s         Wait for com.apple.springboard to idle
+    t =    40.64s     Synthesize event
+    t =    40.64s         Find the "back" Button
+    t =    40.69s         Find the "back" Button
+    t =    40.74s         Find the "back" Button
+    t =    41.07s     Wait for cz.kopecky.miroboard to idle
+    t =    43.71s Waiting 5.0s for "Lisbon weekend" StaticText to exist
+    t =    44.72s     Checking `Expect predicate `existsNoRetry == 1` for object "Lisbon weekend" StaticText`
+    t =    44.72s         Checking existence of `"Lisbon weekend" StaticText`
+    t =    45.58s Tap "Lisbon weekend" StaticText
+    t =    45.58s     Wait for cz.kopecky.miroboard to idle
+    t =    45.61s     Find the "Lisbon weekend" StaticText
+    t =    46.14s     Check for interrupting elements affecting "card-Lisbon weekend" StaticText
+    t =    46.23s         Wait for com.apple.springboard to idle
+    t =    46.27s     Synthesize event
+    t =    46.63s     Wait for cz.kopecky.miroboard to idle
+    t =    46.99s Waiting 10.0s for "back" Button to exist
+    t =    48.00s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    48.00s         Checking existence of `"back" Button`
+    t =    51.21s Find the Target Application 'cz.kopecky.miroboard'
+    t =    51.63s Added attachment named 'store-lisbon-weekend'
+    t =    51.63s Waiting 5.0s for "back" Button to exist
+    t =    52.67s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    52.67s         Checking existence of `"back" Button`
+    t =    52.71s Tap "back" Button[0.50, 0.50]
+    t =    52.71s     Wait for cz.kopecky.miroboard to idle
+    t =    52.71s     Find the "back" Button
+    t =    52.75s     Check for interrupting elements affecting "back" Button
+    t =    52.84s         Wait for com.apple.springboard to idle
+    t =    52.88s     Synthesize event
+    t =    52.89s         Find the "back" Button
+    t =    52.91s         Find the "back" Button
+    t =    52.95s         Find the "back" Button
+    t =    53.30s     Wait for cz.kopecky.miroboard to idle
+    t =    56.05s Waiting 5.0s for "Sketchbook" StaticText to exist
+    t =    57.06s     Checking `Expect predicate `existsNoRetry == 1` for object "Sketchbook" StaticText`
+    t =    57.06s         Checking existence of `"Sketchbook" StaticText`
+    t =    57.41s Tap "Sketchbook" StaticText
+    t =    57.41s     Wait for cz.kopecky.miroboard to idle
+    t =    57.42s     Find the "Sketchbook" StaticText
+    t =    57.68s     Check for interrupting elements affecting "card-Sketchbook" StaticText
+    t =    57.83s         Wait for com.apple.springboard to idle
+    t =    57.88s     Synthesize event
+    t =    58.26s     Wait for cz.kopecky.miroboard to idle
+    t =    58.42s Waiting 10.0s for "back" Button to exist
+    t =    59.52s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    59.52s         Checking existence of `"back" Button`
+    t =    62.81s Find the Target Application 'cz.kopecky.miroboard'
+    t =    63.38s Added attachment named 'store-sketchbook'
+    t =    63.39s Waiting 5.0s for "back" Button to exist
+    t =    64.39s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    64.39s         Checking existence of `"back" Button`
+    t =    64.43s Tap "back" Button[0.50, 0.50]
+    t =    64.43s     Wait for cz.kopecky.miroboard to idle
+    t =    64.44s     Find the "back" Button
+    t =    64.47s     Check for interrupting elements affecting "back" Button
+    t =    64.59s         Wait for com.apple.springboard to idle
+    t =    64.62s     Synthesize event
+    t =    64.63s         Find the "back" Button
+    t =    64.67s         Find the "back" Button
+    t =    64.71s         Find the "back" Button
+    t =    65.07s     Wait for cz.kopecky.miroboard to idle
+    t =    67.72s Tear Down
+Test Case '-[MiroBoardUITests.MiroBoardUITests testStoreScreenshots]' passed (68.828 seconds).
+Test Case '-[MiroBoardUITests.MiroBoardUITests testTour]' started.
+    t =     0.00s Start Test at 2026-12-18 17:15:28.881
+    t =     0.07s Set Up
+    t =     0.07s     Setting device orientation to Portrait
+    t =     0.09s         Wait for cz.kopecky.miroboard to idle
+    t =     0.09s         Wait for com.apple.springboard to idle
+    t =     0.09s Open cz.kopecky.miroboard
+    t =     0.09s     Launch cz.kopecky.miroboard
+    t =     0.09s         Terminate cz.kopecky.miroboard:6554
+    t =    23.73s         Setting up automation session
+    t =    28.69s         Wait for cz.kopecky.miroboard to idle
+    t =    32.06s Waiting 10.0s for "Getting started" StaticText to exist
+    t =    33.07s     Checking `Expect predicate `existsNoRetry == 1` for object "Getting started" StaticText`
+    t =    33.08s         Checking existence of `"Getting started" StaticText`
+    t =    34.34s Find the Target Application 'cz.kopecky.miroboard'
+    t =    34.65s Added attachment named 'library'
+    t =    34.66s Tap "Getting started" StaticText
+    t =    34.66s     Wait for cz.kopecky.miroboard to idle
+    t =    34.66s     Find the "Getting started" StaticText
+    t =    34.79s     Check for interrupting elements affecting "card-Getting started" StaticText
+    t =    34.90s         Wait for com.apple.springboard to idle
+    t =    34.98s     Synthesize event
+    t =    35.38s     Wait for cz.kopecky.miroboard to idle
+    t =    38.36s Waiting 10.0s for "back" Button to exist
+    t =    39.37s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =    39.37s         Checking existence of `"back" Button`
+    t =    42.39s Find the Target Application 'cz.kopecky.miroboard'
+    t =    42.95s Added attachment named 'sample-board'
+    t =    42.95s Waiting 5.0s for "more" Button to exist
+    t =    43.99s     Checking `Expect predicate `existsNoRetry == 1` for object "more" Button`
+    t =    43.99s         Checking existence of `"more" Button`
+    t =    44.06s Tap "more" Button[0.50, 0.50]
+    t =    44.06s     Wait for cz.kopecky.miroboard to idle
+    t =    44.07s     Find the "more" Button
+    t =    44.25s     Check for interrupting elements affecting "more" Button
+    t =    44.41s         Wait for com.apple.springboard to idle
+    t =    44.47s     Synthesize event
+    t =    44.47s         Find the "more" Button
+    t =    44.58s         Find the "more" Button
+    t =    44.68s         Find the "more" Button
+    t =    45.08s     Wait for cz.kopecky.miroboard to idle
+    t =    48.34s Waiting 3.0s for "Draw with Finger" Button to exist
+    t =    49.39s     Checking `Expect predicate `existsNoRetry == 1` for object "Draw with Finger" Button`
+    t =    49.39s         Checking existence of `"Draw with Finger" Button`
+    t =    51.09s Tap "Draw with Finger" Button
+    t =    51.10s     Wait for cz.kopecky.miroboard to idle
+    t =    51.13s     Find the "Draw with Finger" Button
+    t =    51.69s     Check for interrupting elements affecting "hand.draw" Button
+    t =    52.28s         Wait for com.apple.springboard to idle
+    t =    52.44s     Synthesize event
+    t =    53.03s     Wait for cz.kopecky.miroboard to idle
+    t =    54.48s Press Window (First Match)[0.30, 0.72] for 0.1 seconds, then drag to Window (First Match)[0.62, 0.80] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    54.48s     Wait for cz.kopecky.miroboard to idle
+    t =    54.48s     Find the Window (First Match)
+    t =    56.07s     Check for interrupting elements affecting Window
+    t =    56.41s         Wait for com.apple.springboard to idle
+    t =    56.44s     Synthesize event
+    t =    56.51s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    56.71s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    56.82s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.12s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    57.94s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    59.74s     Wait for cz.kopecky.miroboard to idle
+    t =    60.66s Press Window at {{0.0, 0.0}, {1032.0, 1376.0}}[0.35, 0.86] for 0.1 seconds, then drag to Window at {{0.0, 0.0}, {1032.0, 1376.0}}[0.55, 0.66] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    60.66s     Wait for cz.kopecky.miroboard to idle
+    t =    61.55s     Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    61.76s     Check for interrupting elements affecting Window
+    t =    62.08s         Wait for com.apple.springboard to idle
+    t =    62.12s     Synthesize event
+    t =    62.62s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    62.79s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    62.95s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    63.11s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    63.41s         Find the Window at {{0.0, 0.0}, {1032.0, 1376.0}}
+    t =    64.52s     Wait for cz.kopecky.miroboard to idle
+    t =    65.53s Find the Target Application 'cz.kopecky.miroboard'
+    t =    66.09s Added attachment named 'drawing'
+    t =    66.10s Find the "tb-Undo" Button
+    t =    66.31s Waiting 5.0s for "add" Button to exist
+    t =    67.33s     Checking `Expect predicate `existsNoRetry == 1` for object "add" Button`
+    t =    67.34s         Checking existence of `"add" Button`
+    t =    67.65s Tap "add" Button[0.50, 0.50]
+    t =    67.65s     Wait for cz.kopecky.miroboard to idle
+    t =    67.65s     Find the "add" Button
+    t =    67.93s     Check for interrupting elements affecting "add" Button
+    t =    68.11s         Wait for com.apple.springboard to idle
+    t =    68.17s     Synthesize event
+    t =    68.18s         Find the "add" Button
+    t =    68.56s         Find the "add" Button
+    t =    69.06s         Find the "add" Button
+    t =    69.63s     Wait for cz.kopecky.miroboard to idle
+    t =    72.04s Waiting 3.0s for "Sticky Note" Button to exist
+    t =    73.07s     Checking `Expect predicate `existsNoRetry == 1` for object "Sticky Note" Button`
+    t =    73.07s         Checking existence of `"Sticky Note" Button`
+    t =    75.35s         Capturing element debug description
+    t =    75.35s     Checking existence of `"Sticky Note" Button`
+    t =    78.32s Tap "Sticky Note" Button
+    t =    78.32s     Wait for cz.kopecky.miroboard to idle
+    t =    78.33s     Find the "Sticky Note" Button
+    t =    80.13s     Check for interrupting elements affecting "note.text" Button
+    t =    80.31s         Wait for com.apple.springboard to idle
+    t =    80.37s     Synthesize event
+    t =    80.78s     Wait for cz.kopecky.miroboard to idle
+    t =    83.94s Find the Target Application 'cz.kopecky.miroboard'
+    t =    84.46s Added attachment named 'note-before-typing'
+    t =    84.47s Waiting 5.0s for Keyboard (First Match) to exist
+    t =    85.47s     Checking `Expect predicate `existsNoRetry == 1` for object Keyboard (First Match)`
+    t =    85.48s         Checking existence of `Keyboard (First Match)`
+    t =    85.90s Checking existence of `"h" Key`
+    t =    86.00s Checking existence of `"H" Key`
+    t =    86.09s Tap "H" Key
+    t =    86.09s     Wait for cz.kopecky.miroboard to idle
+    t =    86.09s     Find the "H" Key
+    t =    86.17s     Check for interrupting elements affecting "H" Key
+    t =    86.24s         Wait for com.apple.springboard to idle
+    t =    86.27s     Synthesize event
+    t =    86.57s     Wait for cz.kopecky.miroboard to idle
+    t =    86.71s Checking existence of `"e" Key`
+    t =    86.89s Checking existence of `"e" Key`
+    t =    87.05s Tap "e" Key
+    t =    87.05s     Wait for cz.kopecky.miroboard to idle
+    t =    87.06s     Find the "e" Key
+    t =    87.21s     Check for interrupting elements affecting "e" Key
+    t =    87.31s         Wait for com.apple.springboard to idle
+    t =    87.35s     Synthesize event
+    t =    87.66s     Wait for cz.kopecky.miroboard to idle
+    t =    87.67s Checking existence of `"l" Key`
+    t =    87.81s Checking existence of `"l" Key`
+    t =    88.00s Tap "l" Key
+    t =    88.00s     Wait for cz.kopecky.miroboard to idle
+    t =    88.00s     Find the "l" Key
+    t =    88.13s     Check for interrupting elements affecting "l" Key
+    t =    88.22s         Wait for com.apple.springboard to idle
+    t =    88.26s     Synthesize event
+    t =    88.59s     Wait for cz.kopecky.miroboard to idle
+    t =    88.60s Checking existence of `"l" Key`
+    t =    88.72s Checking existence of `"l" Key`
+    t =    88.82s Tap "l" Key
+    t =    88.82s     Wait for cz.kopecky.miroboard to idle
+    t =    88.82s     Find the "l" Key
+    t =    88.92s     Check for interrupting elements affecting "l" Key
+    t =    89.05s         Wait for com.apple.springboard to idle
+    t =    89.09s     Synthesize event
+    t =    89.39s     Wait for cz.kopecky.miroboard to idle
+    t =    89.41s Checking existence of `"o" Key`
+    t =    89.62s Checking existence of `"o" Key`
+    t =    90.04s Tap "o" Key
+    t =    90.04s     Wait for cz.kopecky.miroboard to idle
+    t =    90.07s     Find the "o" Key
+    t =    90.29s     Check for interrupting elements affecting "o" Key
+    t =    90.41s         Wait for com.apple.springboard to idle
+    t =    90.59s     Synthesize event
+    t =    90.93s     Wait for cz.kopecky.miroboard to idle
+    t =    91.95s Find the Target Application 'cz.kopecky.miroboard'
+    t =    92.59s Added attachment named 'note'
+    t =    92.60s Waiting 5.0s for "add" Button to exist
+    t =    93.63s     Checking `Expect predicate `existsNoRetry == 1` for object "add" Button`
+    t =    93.63s         Checking existence of `"add" Button`
+    t =    93.75s Tap "add" Button[0.50, 0.50]
+    t =    93.75s     Wait for cz.kopecky.miroboard to idle
+    t =    93.76s     Find the "add" Button
+    t =    93.86s     Check for interrupting elements affecting "add" Button
+    t =    93.96s         Wait for com.apple.springboard to idle
+    t =    94.00s     Synthesize event
+    t =    94.01s         Find the "add" Button
+    t =    94.09s         Find the "add" Button
+    t =    94.19s         Find the "add" Button
+    t =    94.57s     Wait for cz.kopecky.miroboard to idle
+    t =    95.41s Waiting 3.0s for "Shape" Button to exist
+    t =    96.45s     Checking `Expect predicate `existsNoRetry == 1` for object "Shape" Button`
+    t =    96.45s         Checking existence of `"Shape" Button`
+    t =    96.89s Tap "Shape" Button
+    t =    96.89s     Wait for cz.kopecky.miroboard to idle
+    t =    97.02s     Find the "Shape" Button
+    t =    97.72s     Check for interrupting elements affecting "square.on.circle" Button
+    t =    97.85s         Wait for com.apple.springboard to idle
+    t =    97.88s     Synthesize event
+    t =    98.31s     Wait for cz.kopecky.miroboard to idle
+    t =    98.71s Waiting 3.0s for "Star" Button to exist
+    t =    99.75s     Checking `Expect predicate `existsNoRetry == 1` for object "Star" Button`
+    t =    99.75s         Checking existence of `"Star" Button`
+    t =   101.00s Tap "Star" Button
+    t =   101.00s     Wait for cz.kopecky.miroboard to idle
+    t =   101.00s     Find the "Star" Button
+    t =   104.13s     Check for interrupting elements affecting "star" Button
+    t =   104.49s         Wait for com.apple.springboard to idle
+    t =   104.52s     Synthesize event
+    t =   104.91s     Wait for cz.kopecky.miroboard to idle
+    t =   106.47s Find the Target Application 'cz.kopecky.miroboard'
+    t =   106.95s Added attachment named 'shape'
+    t =   106.95s Waiting 5.0s for "more" Button to exist
+    t =   108.02s     Checking `Expect predicate `existsNoRetry == 1` for object "more" Button`
+    t =   108.02s         Checking existence of `"more" Button`
+    t =   108.35s Tap "more" Button[0.50, 0.50]
+    t =   108.35s     Wait for cz.kopecky.miroboard to idle
+    t =   108.35s     Find the "more" Button
+    t =   108.83s     Check for interrupting elements affecting "more" Button
+    t =   109.05s         Wait for com.apple.springboard to idle
+    t =   109.08s     Synthesize event
+    t =   109.09s         Find the "more" Button
+    t =   109.51s         Find the "more" Button
+    t =   109.95s         Find the "more" Button
+    t =   110.50s     Wait for cz.kopecky.miroboard to idle
+    t =   111.17s Waiting 3.0s for "Lines" Button to exist
+    t =   112.19s     Checking `Expect predicate `existsNoRetry == 1` for object "Lines" Button`
+    t =   112.19s         Checking existence of `"Lines" Button`
+    t =   112.81s Tap "Lines" Button
+    t =   112.81s     Wait for cz.kopecky.miroboard to idle
+    t =   112.82s     Find the "Lines" Button
+    t =   113.18s     Check for interrupting elements affecting "Lines" Button
+    t =   113.39s         Wait for com.apple.springboard to idle
+    t =   113.43s     Synthesize event
+    t =   113.89s     Wait for cz.kopecky.miroboard to idle
+    t =   115.27s Find the Target Application 'cz.kopecky.miroboard'
+    t =   115.74s Added attachment named 'lines'
+    t =   115.74s Waiting 5.0s for "back" Button to exist
+    t =   116.78s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =   116.78s         Checking existence of `"back" Button`
+    t =   116.83s Tap "back" Button[0.50, 0.50]
+    t =   116.83s     Wait for cz.kopecky.miroboard to idle
+    t =   116.83s     Find the "back" Button
+    t =   116.87s     Check for interrupting elements affecting "back" Button
+    t =   116.96s         Wait for com.apple.springboard to idle
+    t =   116.99s     Synthesize event
+    t =   116.99s         Find the "back" Button
+    t =   117.02s         Find the "back" Button
+    t =   117.06s         Find the "back" Button
+    t =   117.39s     Wait for cz.kopecky.miroboard to idle
+    t =   119.51s Find the Target Application 'cz.kopecky.miroboard'
+    t =   119.91s Added attachment named 'library-after'
+    t =   119.91s Tap "newFolder" Button
+    t =   119.91s     Wait for cz.kopecky.miroboard to idle
+    t =   119.92s     Find the "newFolder" Button
+    t =   120.03s     Check for interrupting elements affecting "newFolder" Button
+    t =   120.10s         Wait for com.apple.springboard to idle
+    t =   120.13s     Synthesize event
+    t =   120.45s     Wait for cz.kopecky.miroboard to idle
+    t =   121.29s Waiting 3.0s for TextField (First Match) to exist
+    t =   122.35s     Checking `Expect predicate `existsNoRetry == 1` for object TextField (First Match)`
+    t =   122.35s         Checking existence of `TextField (First Match)`
+    t =   122.52s Type 'Work' into TextField (First Match)
+    t =   122.52s     Wait for cz.kopecky.miroboard to idle
+    t =   122.52s     Find the TextField (First Match)
+    t =   122.64s     Check for interrupting elements affecting "Name" TextField
+    t =   122.81s         Wait for com.apple.springboard to idle
+    t =   122.86s     Synthesize event
+    t =   123.14s     Wait for cz.kopecky.miroboard to idle
+    t =   123.26s Tap "Create" Button
+    t =   123.27s     Wait for cz.kopecky.miroboard to idle
+    t =   123.27s     Find the "Create" Button
+    t =   123.46s     Check for interrupting elements affecting "Create" Button
+    t =   123.63s         Wait for com.apple.springboard to idle
+    t =   123.68s     Synthesize event
+    t =   124.04s     Wait for cz.kopecky.miroboard to idle
+    t =   125.45s Find the Target Application 'cz.kopecky.miroboard'
+    t =   125.86s Added attachment named 'folder'
+    t =   125.86s Tap "newBoard" Button
+    t =   125.86s     Wait for cz.kopecky.miroboard to idle
+    t =   125.86s     Find the "newBoard" Button
+    t =   125.96s     Check for interrupting elements affecting "newBoard" Button
+    t =   126.03s         Wait for com.apple.springboard to idle
+    t =   126.12s     Synthesize event
+    t =   126.46s     Wait for cz.kopecky.miroboard to idle
+    t =   127.68s Waiting 5.0s for "back" Button to exist
+    t =   128.68s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =   128.69s         Checking existence of `"back" Button`
+    t =   129.95s Find the Target Application 'cz.kopecky.miroboard'
+    t =   130.40s Added attachment named 'new-board'
+    t =   130.41s Waiting 5.0s for "back" Button to exist
+    t =   131.46s     Checking `Expect predicate `existsNoRetry == 1` for object "back" Button`
+    t =   131.46s         Checking existence of `"back" Button`
+    t =   131.53s Tap "back" Button[0.50, 0.50]
+    t =   131.53s     Wait for cz.kopecky.miroboard to idle
+    t =   131.53s     Find the "back" Button
+    t =   131.57s     Check for interrupting elements affecting "back" Button
+    t =   131.68s         Wait for com.apple.springboard to idle
+    t =   131.72s     Synthesize event
+    t =   131.72s         Find the "back" Button
+    t =   131.80s         Find the "back" Button
+    t =   131.87s         Find the "back" Button
+    t =   132.24s     Wait for cz.kopecky.miroboard to idle
+    t =   133.85s Waiting 5.0s for "Untitled" StaticText to exist
+    t =   134.85s     Checking `Expect predicate `existsNoRetry == 1` for object "Untitled" StaticText`
+    t =   134.85s         Checking existence of `"Untitled" StaticText`
+    t =   135.27s Find the Target Application 'cz.kopecky.miroboard'
+    t =   135.67s Added attachment named 'folder-with-board'
+    t =   135.67s Tear Down
+Test Case '-[MiroBoardUITests.MiroBoardUITests testTour]' passed (136.086 seconds).
+Test Suite 'MiroBoardUITests' passed at 2026-12-18 17:17:44.967.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 283.030 (283.038) seconds
+Test Suite 'MiroBoardUITests.xctest' passed at 2026-12-18 17:17:44.968.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 283.030 (283.039) seconds
+Test Suite 'All tests' passed at 2026-12-18 17:17:44.968.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 283.030 (283.040) seconds
+2026-12-18 17:17:48.012 xcodebuild[2637:11082] [MT] IDETestOperationsObserverDebug: 602.133 elapsed -- Testing started completed.
+2026-12-18 17:17:48.012 xcodebuild[2637:11082] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-18 17:17:48.012 xcodebuild[2637:11082] [MT] IDETestOperationsObserverDebug: 602.133 sec, +602.133 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/miroboard-ios/miroboard-ios/results.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
