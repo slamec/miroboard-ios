@@ -26,7 +26,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     let canvas = PKCanvasView()
     let toolPicker = PKToolPicker()
-    private let itemsLayer = UIView()
+    private let itemsLayer = ItemsLayer()
     private let grid = GridView()
     private let boardUndo = UndoManager()
 
@@ -97,7 +97,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
         itemsLayer.layer.anchorPoint = .zero
         itemsLayer.frame = CGRect(x: 0, y: 0, width: BoardCanvas.size, height: BoardCanvas.size)
-        itemsLayer.isUserInteractionEnabled = false
+        itemsLayer.isUserInteractionEnabled = true
         itemsLayer.backgroundColor = .clear
         canvas.insertSubview(itemsLayer, at: 0)
         grid.style = background

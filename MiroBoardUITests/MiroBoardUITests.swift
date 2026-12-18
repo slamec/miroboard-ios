@@ -70,7 +70,10 @@ final class MiroBoardUITests: XCTestCase {
         // Add a sticky note and type into it.
         press("add")
         tapMenuItem("Sticky Note")
-        sleep(1)
+        sleep(2)
+        snap("note-before-typing")
+        let field = app.textViews.firstMatch
+        if field.exists && !field.hasKeyboardFocusSafe { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         app.typeText("Typed in the simulator")
         sleep(1)
         snap("note")
@@ -112,4 +115,8 @@ final class MiroBoardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Untitled"].waitForExistence(timeout: 5), "new board listed in the folder")
         snap("folder-with-board")
     }
+}
+
+extension XCUIElement {
+    var hasKeyboardFocusSafe: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
 }

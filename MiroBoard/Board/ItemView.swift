@@ -161,6 +161,7 @@ final class ItemView: UIView, UITextViewDelegate {
     func beginEditing() {
         guard let tv = textView else { return }
         isEditing = true
+        isUserInteractionEnabled = true
         updateSelection()
         tv.isEditable = true
         tv.isSelectable = true
@@ -184,6 +185,7 @@ final class ItemView: UIView, UITextViewDelegate {
     func endEditing() {
         guard isEditing, let tv = textView else { return }
         isEditing = false
+        isUserInteractionEnabled = false
         tv.isEditable = false
         tv.isSelectable = false
         tv.resignFirstResponder()
@@ -210,6 +212,17 @@ final class ItemView: UIView, UITextViewDelegate {
         guard item.t == .text, let tv = textView else { return nil }
         let fit = tv.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude))
         return max(40, ceil(fit.height))
+    }
+}
+
+/// Holds the items. Lets touches through, except into the text box being typed in.
+final class ItemsLayer: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        for v in subviews.reversed() {
+            guard let item = v as? ItemView, item.isEditing else { continue }
+            if let hit = item.hitTest(convert(point, to: item), with: event) { return hit }
+        }
+        return nil
     }
 }
 
