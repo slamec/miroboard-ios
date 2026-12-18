@@ -34,6 +34,16 @@ final class MiroBoardUITests: XCTestCase {
         b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
+    /// Presses keys on the on-screen keyboard, one by one.
+    private func typeOnKeyboard(_ text: String) {
+        let kb = app.keyboards.firstMatch
+        guard kb.waitForExistence(timeout: 5) else { XCTFail("no keyboard"); return }
+        for ch in text {
+            let key = ch == " " ? kb.keys["space"] : kb.keys[String(ch)]
+            if key.exists { key.tap() } else { XCTFail("no key \(ch)") }
+        }
+    }
+
     private func tapMenuItem(_ title: String) {
         let b = app.buttons[title].firstMatch
         if b.waitForExistence(timeout: 3) { b.tap(); return }
@@ -72,9 +82,7 @@ final class MiroBoardUITests: XCTestCase {
         tapMenuItem("Sticky Note")
         sleep(2)
         snap("note-before-typing")
-        let noteField = app.textViews.firstMatch
-        if noteField.exists && !noteField.hasKeyboardFocusSafe { noteField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        app.typeText("Typed in the simulator")
+        typeOnKeyboard("hello from the simulator")
         sleep(1)
         snap("note")
 
