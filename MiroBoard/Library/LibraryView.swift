@@ -38,7 +38,7 @@ struct LibraryView: View {
                     .toolbar { libraryToolbar }
             }
         }
-        .fullScreenCover(item: $open, onDismiss: { autoBackup.backup(store: store) }) { b in
+        .fullScreenCover(item: $open, onDismiss: { autoBackup.boardOpen = false; autoBackup.backup(store: store) }) { b in
             BoardScreen(boardID: b.id).environmentObject(store)
         }
         .sheet(isPresented: $showBackups) {
@@ -73,7 +73,9 @@ struct LibraryView: View {
             }
         } message: { Text("Its boards stay, under Unfiled.") }
         .toast($message)
-        .onAppear { store.ensureThumbnails() }
+        .onAppear { store.ensureThumbnails(); autoBackup.pull(store: store) }
+        .onChange(of: open?.id) { id in if id != nil { autoBackup.boardOpen = true } }
+        .refreshable { autoBackup.sync(store: store) }
     }
 
     private var title: String {

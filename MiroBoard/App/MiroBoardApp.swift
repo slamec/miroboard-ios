@@ -22,6 +22,7 @@ struct MiroBoardApp: App {
         }
         .onChange(of: phase) { p in
             if p == .background { backup.backup(store: store) }
+            if p == .active { backup.pull(store: store) }
         }
     }
 }

@@ -20,7 +20,7 @@ struct BackupSettings: View {
                             else if let d = backup.lastBackup { Text(d, format: .relative(presentation: .named)) }
                             else { Text("Not yet") }
                         }
-                        Button("Back Up Now") { backup.backup(store: store, force: true) }
+                        Button("Sync Now") { backup.pull(store: store); backup.backup(store: store, force: true) }
                             .disabled(backup.working)
                         Button("Choose Another Folder…") { choosing = true }
                         Button("Turn Off Automatic Backups", role: .destructive) { backup.turnOff() }
@@ -34,9 +34,9 @@ struct BackupSettings: View {
                         Label(p, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
                 } header: {
-                    Text("Automatic backups")
+                    Text("iCloud Drive backup and sync")
                 } footer: {
-                    Text("MiroBoard saves all your boards into this folder whenever you close a board or leave the app. It keeps “MiroBoard backup.json” up to date plus one copy a day for the last 14 days. To get boards back, tap Import and choose a backup.")
+                    Text("MiroBoard saves all your boards into this folder whenever you close a board or leave the app, keeping “MiroBoard backup.json” up to date plus one copy a day for the last 14 days. Choose the same folder in MiroBoard on your Mac and each copy takes in the other's changes when it opens. Each board keeps whichever copy was edited last; deleting a board on one device doesn't delete it on the other.")
                 }
                 Section {
                     Button { if let url = try? Transfer.backup(store: store) { share = SharedFile(url: url) } } label: {

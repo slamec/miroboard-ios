@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 
 /// Automatic backups into a folder the person picks once (usually in iCloud Drive).
+/// The same folder keeps several devices in step: when the app opens or comes back to the
+/// front, it reads "MiroBoard backup.json" and takes every board that was changed later on
+/// another device. Each board keeps whichever copy was edited last.
 /// Writes "MiroBoard backup.json" (always the newest) and one dated copy per day, keeping
 /// the last 14 days. Runs when a board is closed and when the app goes to the background,
 /// only if something changed since the last backup.
@@ -14,10 +17,15 @@ final class AutoBackup: ObservableObject {
     private let defaults = UserDefaults.standard
     private let bookmarkKey = "backupFolderBookmark"
     private let lastKey = "backupLast"
+    private let pulledKey = "backupPulled"
+    @Published private(set) var lastPull: Date?
+    /// Set while a board is open, so its file isn't replaced under it.
+    var boardOpen = false
     private let keepDays = 14
 
     init() {
         lastBackup = defaults.object(forKey: lastKey) as? Date
+        lastPull = defaults.object(forKey: pulledKey) as? Date
         if let url = resolveFolder() { folderName = Self.displayName(url) }
     }
 
@@ -63,6 +71,41 @@ final class AutoBackup: ObservableObject {
         return url.lastPathComponent
     }
 
+    // MARK: Taking in changes from other devices
+
+    /// Restores boards from the shared backup when it changed since the last look.
+    /// Returns how many boards came in.
+    @discardableResult
+    func pull(store: LibraryStore) -> Int {
+        guard !working, !boardOpen, let folder = resolveFolder() else { return 0 }
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+        let file = folder.appendingPathComponent("MiroBoard backup.json")
+        // iCloud may only have a placeholder here: ask for the file and look again next time.
+        try? FileManager.default.startDownloadingUbiquitousItem(at: file)
+        var modified: Date?
+        var err: NSError?
+        var copy: URL?
+        NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &err) { url in
+            modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            if let m = modified, let last = lastPull, m <= last { return }
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("pull-\(UUID().uuidString).json")
+            if (try? FileManager.default.copyItem(at: url, to: tmp)) != nil { copy = tmp }
+        }
+        guard let tmp = copy, let m = modified else { return 0 }
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard let r = try? Transfer.restore(tmp, into: store) else { return 0 }
+        lastPull = m
+        defaults.set(m, forKey: pulledKey)
+        return r.added + r.updated
+    }
+
+    /// Takes in other devices' changes, then saves this device's.
+    func sync(store: LibraryStore) {
+        pull(store: store)
+        backup(store: store)
+    }
+
     // MARK: Backing up
 
     /// Backs up when something changed since the last backup (or always, when forced).
@@ -70,6 +113,8 @@ final class AutoBackup: ObservableObject {
         guard !working, let folder = resolveFolder() else { return }
         let newest = store.boards.map(\.updated).max() ?? 0
         if !force, let last = lastBackup, newest <= last.timeIntervalSince1970 * 1000 { return }
+        // Never write over boards another device saved since we last looked.
+        if !boardOpen { pull(store: store) }
 
         working = true
         let app = UIApplication.shared
@@ -108,6 +153,11 @@ final class AutoBackup: ObservableObject {
         problem = nil
         lastBackup = Date()
         defaults.set(lastBackup, forKey: lastKey)
+        // Our own write is not news from another device.
+        if let m = (try? latest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate {
+            lastPull = m
+            defaults.set(m, forKey: pulledKey)
+        }
     }
 
     /// Copies through a file coordinator, as iCloud Drive expects.
