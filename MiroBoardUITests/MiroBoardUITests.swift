@@ -28,7 +28,9 @@ final class MiroBoardUITests: XCTestCase {
 
     private func tapMenuItem(_ title: String) {
         let b = app.buttons[title].firstMatch
-        if b.waitForExistence(timeout: 3) { b.tap() } else { XCTFail("menu item \(title) missing") }
+        if b.waitForExistence(timeout: 3) { b.tap(); return }
+        let any = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch
+        if any.waitForExistence(timeout: 2) { any.tap() } else { XCTFail("menu item \(title) missing") }
     }
 
     func testTour() throws {

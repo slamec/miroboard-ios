@@ -36,6 +36,7 @@ struct BoardCanvasView: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: BoardCanvas, context: Context) {}
 }
 
+/// A board, full screen, with a floating glass toolbar on top.
 struct BoardScreen: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
@@ -43,87 +44,136 @@ struct BoardScreen: View {
 
     @StateObject private var model = BoardModel()
     @State private var title = ""
+    @State private var renaming = false
+    @State private var nameField = ""
     @State private var photos: [PhotosPickerItem] = []
     @State private var share: SharedFile?
     @State private var message: String?
 
     var body: some View {
-        NavigationStack {
+        ZStack(alignment: .top) {
+            Color(uiColor: Palette.canvas).ignoresSafeArea()
             BoardCanvasView(store: store, boardID: boardID, model: model)
                 .ignoresSafeArea()
-                .navigationTitle($title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarRole(.editor)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbar { toolbar }
-                .onAppear { title = store.board(boardID)?.name ?? "Untitled" }
-                .onChange(of: title) { newValue in store.rename(boardID, to: newValue) }
-                .onChange(of: photos) { items in loadPhotos(items) }
-                .sheet(item: $share) { ShareSheet(url: $0.url).ignoresSafeArea() }
-                .toast($message)
+            toolbar
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
         }
+        .onAppear { title = store.board(boardID)?.name ?? "Untitled" }
+        .onChange(of: photos) { items in loadPhotos(items) }
+        .sheet(item: $share) { ShareSheet(url: $0.url).ignoresSafeArea() }
+        .alert("Rename Board", isPresented: $renaming) {
+            TextField("Name", text: $nameField)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") {
+                store.rename(boardID, to: nameField)
+                title = store.board(boardID)?.name ?? nameField
+            }
+        }
+        .toast($message)
+        .statusBarHidden(false)
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { dismiss() } label: {
-                Label("Boards", systemImage: "chevron.backward")
-                    .labelStyle(.titleAndIcon)
-            }
-            .accessibilityIdentifier("back")
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { model.canvas?.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                .disabled(!model.canUndo)
-                .accessibilityLabel("Undo")
-            Button { model.canvas?.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(!model.canRedo)
-                .accessibilityLabel("Redo")
+    // MARK: Toolbar
 
-            Picker("Mode", selection: Binding(get: { model.mode }, set: { model.canvas?.setMode($0) })) {
-                Image(systemName: "pencil.tip").tag(BoardCanvas.Mode.draw).accessibilityLabel("Draw")
-                Image(systemName: "hand.point.up.left").tag(BoardCanvas.Mode.select).accessibilityLabel("Select")
+    private var toolbar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 2) {
+                Button { dismiss() } label: {
+                    Label("Boards", systemImage: "chevron.backward")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 40, height: 40)
+                }
+                .accessibilityIdentifier("back")
+                .accessibilityLabel("Boards")
+                Button { nameField = title; renaming = true } label: {
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.trailing, 14)
+                        .frame(maxWidth: 320, alignment: .leading)
+                }
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("title")
             }
-            .pickerStyle(.segmented)
-            .frame(width: 104)
-            .accessibilityIdentifier("mode")
+            .glassPill()
 
-            Menu {
-                Button { model.canvas?.addNote() } label: { Label("Sticky Note", systemImage: "note.text") }
-                Button { model.canvas?.addText() } label: { Label("Text", systemImage: "textformat") }
+            Spacer(minLength: 0)
+
+            HStack(spacing: 2) {
+                iconButton("arrow.uturn.backward", "Undo", enabled: model.canUndo) { model.canvas?.undo() }
+                iconButton("arrow.uturn.forward", "Redo", enabled: model.canRedo) { model.canvas?.redo() }
+                divider
+                modeButton(.draw, "pencil.tip", "Draw")
+                modeButton(.select, "hand.point.up.left", "Select")
+                divider
                 Menu {
-                    ForEach(ShapeKind.allCases) { k in
-                        Button { model.canvas?.addShape(k) } label: { Label(k.label, systemImage: k.symbol) }
+                    Button { model.canvas?.addNote() } label: { Label("Sticky Note", systemImage: "note.text") }
+                    Button { model.canvas?.addText() } label: { Label("Text", systemImage: "textformat") }
+                    Menu {
+                        ForEach(ShapeKind.allCases) { k in
+                            Button { model.canvas?.addShape(k) } label: { Label(k.label, systemImage: k.symbol) }
+                        }
+                    } label: { Label("Shape", systemImage: "square.on.circle") }
+                    Button { model.canvas?.paste(at: nil) } label: { Label("Paste", systemImage: "doc.on.clipboard") }
+                } label: {
+                    Image(systemName: "plus").frame(width: 40, height: 40)
+                }
+                .accessibilityIdentifier("add")
+                .accessibilityLabel("Add")
+                PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .images) {
+                    Image(systemName: "photo").frame(width: 40, height: 40)
+                }
+                .accessibilityIdentifier("photos")
+                .accessibilityLabel("Add photos")
+                Menu {
+                    Picker("Background", selection: Binding(get: { model.background }, set: { model.canvas?.setBackground($0) })) {
+                        ForEach(BoardBackground.allCases) { Text($0.label).tag($0) }
                     }
-                } label: { Label("Shape", systemImage: "square.on.circle") }
-                Button { model.canvas?.paste(at: nil) } label: { Label("Paste", systemImage: "doc.on.clipboard") }
-            } label: {
-                Image(systemName: "plus.circle")
-            }
-            .accessibilityIdentifier("add")
-
-            PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .images) {
-                Image(systemName: "photo")
-            }
-            .accessibilityLabel("Add photos")
-
-            Menu {
-                Picker("Background", selection: Binding(get: { model.background }, set: { model.canvas?.setBackground($0) })) {
-                    ForEach(BoardBackground.allCases) { Text($0.label).tag($0) }
+                    Toggle(isOn: Binding(get: { model.fingerDraws }, set: { model.canvas?.setFingerDraws($0) })) {
+                        Label("Draw with Finger", systemImage: "hand.draw")
+                    }
+                    Button { model.canvas?.zoomToFit() } label: { Label("Show Everything", systemImage: "arrow.up.left.and.arrow.down.right") }
+                    Divider()
+                    Button {
+                        if let url = model.canvas?.exportPDF() { share = SharedFile(url: url) } else { message = "Couldn't make the PDF." }
+                    } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 40, height: 40)
                 }
-                Toggle(isOn: Binding(get: { model.fingerDraws }, set: { model.canvas?.setFingerDraws($0) })) {
-                    Label("Draw with Finger", systemImage: "hand.draw")
-                }
-                Button { model.canvas?.zoomToFit() } label: { Label("Show Everything", systemImage: "arrow.up.left.and.arrow.down.right") }
-                Divider()
-                Button {
-                    if let url = model.canvas?.exportPDF() { share = SharedFile(url: url) } else { message = "Couldn't make the PDF." }
-                } label: { Label("Export PDF", systemImage: "square.and.arrow.up") }
-            } label: {
-                Image(systemName: "ellipsis.circle")
+                .accessibilityIdentifier("more")
+                .accessibilityLabel("More")
             }
-            .accessibilityIdentifier("more")
+            .padding(.horizontal, 4)
+            .glassPill()
         }
+        .font(.system(size: 17, weight: .medium))
+    }
+
+    private var divider: some View {
+        Rectangle().fill(.separator).frame(width: 1, height: 22).padding(.horizontal, 4)
+    }
+
+    private func iconButton(_ symbol: String, _ label: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 40, height: 40)
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(label)
+    }
+
+    private func modeButton(_ m: BoardCanvas.Mode, _ symbol: String, _ label: String) -> some View {
+        let on = model.mode == m
+        return Button { model.canvas?.setMode(m) } label: {
+            Image(systemName: symbol)
+                .frame(width: 40, height: 34)
+                .background(on ? Color.accentColor.opacity(0.18) : .clear, in: Capsule())
+                .foregroundStyle(on ? Color.accentColor : Color.primary)
+        }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
@@ -140,5 +190,16 @@ struct BoardScreen: View {
                 photos = []
             }
         }
+    }
+}
+
+extension View {
+    /// A floating glass capsule for toolbar groups.
+    func glassPill() -> some View {
+        self
+            .frame(height: 48)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
     }
 }

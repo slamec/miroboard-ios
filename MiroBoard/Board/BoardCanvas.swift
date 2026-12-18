@@ -78,8 +78,9 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
         canvas.frame = view.bounds
         canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        canvas.backgroundColor = Palette.canvas
-        canvas.isOpaque = true
+        // Transparent, so the notes and photos placed under the ink show through.
+        canvas.backgroundColor = .clear
+        canvas.isOpaque = false
         canvas.delegate = self
         canvas.drawing = drawing
         canvas.alwaysBounceVertical = true
