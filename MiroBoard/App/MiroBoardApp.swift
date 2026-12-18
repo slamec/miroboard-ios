@@ -10,11 +10,18 @@ struct MiroBoardApp: App {
         return LibraryStore()
     }()
 
+    @StateObject private var backup = AutoBackup()
+    @Environment(\.scenePhase) private var phase
+
     var body: some Scene {
         WindowGroup {
             LibraryView()
                 .environmentObject(store)
+                .environmentObject(backup)
                 .tint(Color(uiColor: Palette.accent))
+        }
+        .onChange(of: phase) { p in
+            if p == .background { backup.backup(store: store) }
         }
     }
 }

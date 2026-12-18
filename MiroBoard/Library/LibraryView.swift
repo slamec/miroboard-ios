@@ -6,6 +6,8 @@ struct OpenBoard: Identifiable { let id: String }
 
 struct LibraryView: View {
     @EnvironmentObject private var store: LibraryStore
+    @EnvironmentObject private var autoBackup: AutoBackup
+    @State private var showBackups = false
     @State private var filter: LibraryFilter? = .all
     @State private var search = ""
     @AppStorage("sort") private var sort: BoardSort = .recent
@@ -36,8 +38,11 @@ struct LibraryView: View {
                     .toolbar { libraryToolbar }
             }
         }
-        .fullScreenCover(item: $open) { b in
+        .fullScreenCover(item: $open, onDismiss: { autoBackup.backup(store: store) }) { b in
             BoardScreen(boardID: b.id).environmentObject(store)
+        }
+        .sheet(isPresented: $showBackups) {
+            BackupSettings().environmentObject(store).environmentObject(autoBackup)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .image, .json], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { importFiles(urls) }
@@ -111,9 +116,20 @@ struct LibraryView: View {
         }
         .navigationTitle("MiroBoard")
         .safeAreaInset(edge: .bottom) {
-            Button { backup() } label: {
-                Label(busy ? "Preparing…" : "Back Up All Boards", systemImage: "arrow.down.doc")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Button { showBackups = true } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Backups", systemImage: autoBackup.isOn ? "icloud.and.arrow.up" : "arrow.down.doc")
+                    Group {
+                        if autoBackup.problem != nil { Text("Needs attention").foregroundStyle(.red) }
+                        else if autoBackup.working { Text("Backing up…") }
+                        else if autoBackup.isOn, let d = autoBackup.lastBackup { Text("Backed up ") + Text(d, format: .relative(presentation: .named)) }
+                        else if autoBackup.isOn { Text("On") }
+                        else { Text("Off. Tap to back up to iCloud Drive") }
+                    }
+                    .font(.caption)
+                    .padding(.leading, 30)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
