@@ -176,7 +176,7 @@ final class AutoBackup: ObservableObject {
         lastBackup = Date()
         defaults.set(lastBackup, forKey: lastKey)
         // Our own write is not news from another device.
-        if let m = (try? latest.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate {
+        if let m = [latest, daily].compactMap({ (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }).max() {
             lastPull = m
             defaults.set(m, forKey: pulledKey)
         }
