@@ -1,7 +1,11 @@
 name: Build
 
+permissions:
+  contents: write
+
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -40,9 +44,19 @@ jobs:
           TEST_RUNNER_SCREENSHOT_DIR="$PWD/shots" xcodebuild test-without-building -project MiroBoard.xcodeproj -scheme MiroBoard \
             -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO -resultBundlePath results.xcresult > test.log 2>&1
           status=$?
-          grep -E "error|failed|passed|XCTAssert|Test Case" test.log | head -80
+          grep -E "t = |error|failed|passed|XCTAssert|Test Case" test.log | head -200
           ls shots
           exit $status
+      - name: Publish screenshots to the ci-results branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp -r shots build.log test.log /tmp/out/ 2>/dev/null || true
+          cd /tmp/out
+          git init -q -b ci-results
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          echo "${{ github.sha }}" > commit.txt
+          git add -A && git commit -qm "Results for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-results
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4

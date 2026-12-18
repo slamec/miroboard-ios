@@ -137,6 +137,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         if !didPlaceView && canvas.bounds.width > 0 {
             didPlaceView = true
             placeInitialView()
+            keepCanvasSize()
         }
         layoutLayers()
     }
@@ -171,25 +172,35 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     private func layoutLayers() {
         let z = canvas.zoomScale
-        itemsLayer.transform = CGAffineTransform(scaleX: z, y: z)
-        itemsLayer.layer.position = .zero
-        let expected = BoardCanvas.size * z
-        if abs(canvas.contentSize.width - expected) > 1 {
-            canvas.contentSize = CGSize(width: expected, height: expected)
-        }
+        let t = CGAffineTransform(scaleX: z, y: z)
+        if itemsLayer.transform != t { itemsLayer.transform = t }
+        if itemsLayer.layer.position != .zero { itemsLayer.layer.position = .zero }
         grid.zoom = z
         let s = grid.step
         let off = canvas.contentOffset
-        let gx = floor(off.x / s) * s, gy = floor(off.y / s) * s
-        let size = CGSize(width: canvas.bounds.width + 2 * s, height: canvas.bounds.height + 2 * s)
-        if grid.frame.size != size { grid.frame.size = size; grid.setNeedsDisplay() }
-        grid.frame.origin = CGPoint(x: gx, y: gy)
+        let frame = CGRect(x: floor(off.x / s) * s, y: floor(off.y / s) * s,
+                           width: canvas.bounds.width + 2 * s, height: canvas.bounds.height + 2 * s)
+        if grid.frame != frame {
+            let resized = grid.frame.size != frame.size
+            grid.frame = frame
+            if resized { grid.setNeedsDisplay() }
+        }
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) { layoutLayers() }
     func scrollViewDidScroll(_ scrollView: UIScrollView) { layoutLayers() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
-        layoutLayers(); markDirty()
+        layoutLayers()
+        keepCanvasSize()
+        markDirty()
+    }
+
+    /// The canvas stays 12 000 points square at every zoom.
+    private func keepCanvasSize() {
+        let expected = BoardCanvas.size * canvas.zoomScale
+        if abs(canvas.contentSize.width - expected) > 1 || abs(canvas.contentSize.height - expected) > 1 {
+            canvas.contentSize = CGSize(width: expected, height: expected)
+        }
     }
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markDirty() }
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markDirty() } }
