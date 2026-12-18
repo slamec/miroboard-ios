@@ -72,8 +72,8 @@ final class MiroBoardUITests: XCTestCase {
         tapMenuItem("Sticky Note")
         sleep(2)
         snap("note-before-typing")
-        let field = app.textViews.firstMatch
-        if field.exists && !field.hasKeyboardFocusSafe { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        let noteField = app.textViews.firstMatch
+        if noteField.exists && !noteField.hasKeyboardFocusSafe { noteField.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         app.typeText("Typed in the simulator")
         sleep(1)
         snap("note")
