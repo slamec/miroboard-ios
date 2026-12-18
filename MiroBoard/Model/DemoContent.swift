@@ -34,7 +34,7 @@ enum DemoContent {
 
         make(store, "Q1 planning", folder: work.id, items: [
             text(-460, -330, 760, "Q1 planning", size: 40),
-            note(-460, -240, "yellow", "Goals\n• Launch the new onboarding\n• Cut support tickets 20 %"),
+            note(-460, -240, "yellow", "Goals\n• Launch the new onboarding\n• Fewer support tickets"),
             note(-200, -240, "blue", "Team\n• Hire 2 engineers\n• Offsite in Brno"),
             note(60, -240, "pink", "Risks\n• Vendor contract ends\n• Holidays in Feb"),
             shape(-460, 40, 200, 110, .rounded, "purple", "January"),
@@ -47,7 +47,6 @@ enum DemoContent {
             circle(center: CGPoint(x: 160, y: -150), rx: 150, ry: 120, color: "red", width: 3.5),
             check(at: CGPoint(x: -430, y: 190), color: "green"),
             check(at: CGPoint(x: -170, y: 190), color: "green"),
-            star(center: CGPoint(x: 330, y: 95), r: 34, color: "orange"),
         ])
     }
 
