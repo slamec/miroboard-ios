@@ -469,7 +469,20 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         CGPoint(x: canvasPoint.x - BoardCanvas.origin, y: canvasPoint.y - BoardCanvas.origin)
     }
 
-    private func insert(_ new: [BoardItem], name: String, edit: Bool = false) {
+    /// Moves a new item down and right until it no longer sits exactly on another one.
+    private func nudged(_ it: BoardItem) -> BoardItem {
+        var it = it
+        var tries = 0
+        while tries < 20, items.contains(where: { abs($0.x - it.x) < 24 && abs($0.y - it.y) < 24 }) ||
+                items.contains(where: { $0.frame.intersection(it.frame).width * $0.frame.intersection(it.frame).height > it.w * it.h * 0.5 }) {
+            it.x += 36; it.y += 36
+            tries += 1
+        }
+        return it
+    }
+
+    private func insert(_ newItems: [BoardItem], name: String, edit: Bool = false) {
+        let new = newItems.count == 1 ? newItems.map(nudged) : newItems
         let before = items
         items.append(contentsOf: new)
         new.forEach { addView(for: $0) }

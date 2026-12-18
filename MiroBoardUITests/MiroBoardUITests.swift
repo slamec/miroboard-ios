@@ -39,7 +39,7 @@ final class MiroBoardUITests: XCTestCase {
         let kb = app.keyboards.firstMatch
         guard kb.waitForExistence(timeout: 5) else { XCTFail("no keyboard"); return }
         for ch in text {
-            let key = ch == " " ? kb.keys["space"] : kb.keys[String(ch)]
+            let key = ch == " " ? kb.keys["space"] : (kb.keys[String(ch)].exists ? kb.keys[String(ch)] : kb.keys[String(ch).uppercased()])
             if key.exists { key.tap() } else { XCTFail("no key \(ch)") }
         }
     }
