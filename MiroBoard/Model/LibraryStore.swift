@@ -78,7 +78,10 @@ final class LibraryStore: ObservableObject {
             }
         }
         let q = search.trimmingCharacters(in: .whitespaces)
-        if !q.isEmpty { list = list.filter { $0.name.localizedCaseInsensitiveContains(q) } }
+        if !q.isEmpty {
+            let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+            list = list.filter { $0.name.range(of: q, options: opts) != nil || ($0.text?.range(of: q, options: opts) != nil) }
+        }
         switch sort {
         case .recent: list.sort { $0.updated > $1.updated }
         case .created: list.sort { $0.created > $1.created }
@@ -121,6 +124,13 @@ final class LibraryStore: ObservableObject {
     }
 
     func touch(_ id: String) { update(id) { _ in } }
+
+    /// Stores what was read from a board, without counting as an edit.
+    func setSearchText(_ id: String, _ text: String) {
+        guard let i = boards.firstIndex(where: { $0.id == id }), boards[i].text != text else { return }
+        boards[i].text = text
+        saveLibrary()
+    }
 
     private func update(_ id: String, touch: Bool = true, _ change: (inout BoardMeta) -> Void) {
         guard let i = boards.firstIndex(where: { $0.id == id }) else { return }

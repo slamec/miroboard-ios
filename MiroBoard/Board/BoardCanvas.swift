@@ -194,6 +194,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         toolPicker.setVisible(false, forFirstResponder: canvas)
         saveNow()
         makeThumbnail()
+        SearchIndex.shared.update(boardID, file: BoardFile(items: items, view: nil), drawing: canvas.drawing, store: store)
     }
 
     private func placeInitialView() {
@@ -378,10 +379,11 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     }
 
     /// Items under a canvas point, top first.
-    private func item(at p: CGPoint) -> BoardItem? {
+    private func item(at p: CGPoint, skipLocked: Bool = false) -> BoardItem? {
         let z = canvas.zoomScale
         let slop = 8 / z
         for it in items.reversed() {
+            if skipLocked && it.isLocked { continue }
             if it.t == .connector {
                 guard let e = views[it.id]?.ends else { continue }
                 let o = BoardCanvas.origin
@@ -435,7 +437,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         if g === panGR {
             guard editingID == nil else { return false }
             if onResizeHandle(p) { return true }
-            if item(at: p) != nil { return true }
+            if item(at: p, skipLocked: true) != nil { return true }
             // On empty space in Select mode, one finger draws a selection rectangle.
             return mode == .select
         }
@@ -487,7 +489,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             editMenu.dismissMenu()
             if onResizeHandle(p), let it = selectedItem {
                 drag = Drag(ids: [it.id], starts: [it.id: it.frame], before: items, resize: true, inkBefore: canvas.drawing, riders: [])
-            } else if let it = item(at: p) {
+            } else if let it = item(at: p, skipLocked: true) {
                 if !selection.contains(it.id) { select(it.id) }
                 let moving = selectedItems.filter { !$0.isLocked && $0.t != .connector }
                 guard !moving.isEmpty else { drag = nil; return }

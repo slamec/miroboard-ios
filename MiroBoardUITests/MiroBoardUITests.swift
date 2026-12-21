@@ -34,6 +34,19 @@ final class MiroBoardUITests: XCTestCase {
             press("back")
             sleep(2)
         }
+
+        // Search finds a board by what is written on it.
+        let field = app.searchFields.firstMatch
+        if field.waitForExistence(timeout: 5) {
+            field.tap()
+            field.typeText("Sintra")
+            sleep(2)
+            snap("search")
+            XCTAssertTrue(app.staticTexts["Lisbon weekend"].exists, "board found by the text in a note")
+            XCTAssertFalse(app.staticTexts["Q1 planning"].exists, "other boards are filtered out")
+        } else {
+            XCTFail("no search field")
+        }
     }
 
     /// After the free boards, making another one asks to unlock.
@@ -179,6 +192,18 @@ final class MiroBoardUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.staticTexts["Untitled"].waitForExistence(timeout: 5), "new board listed in the folder")
         snap("folder-with-board")
+
+        // A board from a template.
+        press("templates")
+        let kanban = app.buttons["template-kanban"].firstMatch
+        XCTAssertTrue(kanban.waitForExistence(timeout: 5), "template gallery")
+        sleep(1)
+        snap("templates")
+        kanban.tap()
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 8), "template board opened")
+        sleep(2)
+        snap("template-kanban")
+        press("back")
     }
 }
 

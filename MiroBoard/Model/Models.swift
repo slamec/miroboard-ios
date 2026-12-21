@@ -43,6 +43,7 @@ struct BoardMeta: Codable, Identifiable, Hashable {
     var created: Double          // milliseconds since 1970, same as the web version
     var updated: Double
     var bg: BoardBackground?
+    var text: String?            // what is written on the board, for search (typed and handwritten)
 
     init(id: String = makeID(), name: String = "Untitled", folder: String? = nil) {
         self.id = id; self.name = name; self.folder = folder
@@ -51,6 +52,16 @@ struct BoardMeta: Codable, Identifiable, Hashable {
 
     var background: BoardBackground { bg ?? .dots }
     var updatedDate: Date { Date(timeIntervalSince1970: updated / 1000) }
+
+    /// A few words around where `query` appears on the board, when it isn't in the name.
+    func snippet(for query: String) -> String? {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty, name.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) == nil,
+              let t = text, let r = t.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) else { return nil }
+        let start = t.index(r.lowerBound, offsetBy: -24, limitedBy: t.startIndex) ?? t.startIndex
+        let end = t.index(r.upperBound, offsetBy: 36, limitedBy: t.endIndex) ?? t.endIndex
+        return (start > t.startIndex ? "…" : "") + t[start..<end].trimmingCharacters(in: .whitespaces) + (end < t.endIndex ? "…" : "")
+    }
 }
 
 struct LibraryFile: Codable {

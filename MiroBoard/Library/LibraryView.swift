@@ -8,7 +8,9 @@ struct LibraryView: View {
     @EnvironmentObject private var store: LibraryStore
     @EnvironmentObject private var autoBackup: AutoBackup
     @EnvironmentObject private var unlock: Unlock
+    @ObservedObject private var router = AppRouter.shared
     @State private var showUnlock = false
+    @State private var showTemplates = false
     @State private var showBackups = false
     @State private var filter: LibraryFilter? = .all
     @State private var compactColumn: NavigationSplitViewColumn = .detail
@@ -39,7 +41,7 @@ struct LibraryView: View {
             NavigationStack {
                 grid
                     .navigationTitle(title)
-                    .searchable(text: $search, placement: .toolbar, prompt: "Search boards")
+                    .searchable(text: $search, placement: .toolbar, prompt: "Search boards and writing")
                     .toolbar { libraryToolbar }
             }
         }
@@ -47,6 +49,12 @@ struct LibraryView: View {
             BoardScreen(boardID: b.id).environmentObject(store)
         }
         .sheet(isPresented: $showUnlock) { UnlockSheet().environmentObject(unlock) }
+        .sheet(isPresented: $showTemplates) {
+            TemplateGallery(folder: currentFolderID) { b in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = OpenBoard(id: b.id) }
+            }
+            .environmentObject(store)
+        }
         .sheet(isPresented: $showBackups) {
             BackupSettings().environmentObject(store).environmentObject(autoBackup)
         }
@@ -79,8 +87,14 @@ struct LibraryView: View {
             }
         } message: { Text("Its boards stay, under Unfiled.") }
         .toast($message)
-        .onAppear { store.ensureThumbnails(); autoBackup.pull(store: store) }
+        .onAppear {
+            store.ensureThumbnails()
+            autoBackup.pull(store: store)
+            SearchIndex.shared.fillIn(store: store)
+        }
         .onChange(of: open?.id) { id in if id != nil { autoBackup.boardOpen = true } }
+        .onChange(of: router.request) { r in handle(r) }
+        .onAppear { handle(router.request) }
         .refreshable { autoBackup.sync(store: store) }
     }
 
@@ -206,6 +220,10 @@ struct LibraryView: View {
             .accessibilityLabel("Sort")
             Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
                 .accessibilityIdentifier("import")
+            Button {
+                if unlock.allowsBoard(count: store.boards.count) { showTemplates = true } else { showUnlock = true }
+            } label: { Label("Templates", systemImage: "rectangle.on.rectangle.angled") }
+                .accessibilityIdentifier("templates")
             Button { newBoard() } label: { Label("New Board", systemImage: "plus") }
                 .accessibilityIdentifier("newBoard")
         }
@@ -245,7 +263,7 @@ struct LibraryView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 210, maximum: 300), spacing: sizeClass == .compact ? 16 : 22)],
                           spacing: sizeClass == .compact ? 20 : 26) {
                     ForEach(list) { b in
-                        BoardCard(board: b, thumb: store.thumbnail(b.id), version: store.thumbVersion[b.id] ?? 0)
+                        BoardCard(board: b, thumb: store.thumbnail(b.id), version: store.thumbVersion[b.id] ?? 0, match: b.snippet(for: search))
                             .onTapGesture { open = OpenBoard(id: b.id) }
                             .draggable(b.id)
                             .contextMenu { boardMenu(b) }
@@ -265,7 +283,12 @@ struct LibraryView: View {
             } description: {
                 Text("Make a board, or import a PDF, a picture or a MiroBoard backup.")
             } actions: {
-                Button("New Board") { newBoard() }.buttonStyle(.borderedProminent)
+                HStack {
+                    Button("New Board") { newBoard() }.buttonStyle(.borderedProminent)
+                    Button("Start from a Template") {
+                        if unlock.allowsBoard(count: store.boards.count) { showTemplates = true } else { showUnlock = true }
+                    }.buttonStyle(.bordered)
+                }
             }
         } else {
             ContentUnavailableView.search(text: search)
@@ -293,6 +316,20 @@ struct LibraryView: View {
     }
 
     // MARK: Actions
+
+    /// A request from Siri or the Shortcuts app.
+    private func handle(_ r: AppRouter.Request?) {
+        guard let r = r else { return }
+        router.request = nil
+        switch r {
+        case .newBoard:
+            if open != nil { open = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { newBoard() } } else { newBoard() }
+        case .openLatest:
+            if let b = store.boards.max(by: { $0.updated < $1.updated }) {
+                if open?.id != b.id { open = OpenBoard(id: b.id) }
+            }
+        }
+    }
 
     private func newBoard() {
         guard unlock.allowsBoard(count: store.boards.count) else { showUnlock = true; return }
@@ -349,6 +386,7 @@ struct LibraryView: View {
         if made.count == 1, notes.isEmpty { open = OpenBoard(id: made[0].id) }
         else if !made.isEmpty { notes.insert("Imported \(made.count) boards", at: 0) }
         if !notes.isEmpty { message = notes.joined(separator: " · ") }
+        SearchIndex.shared.fillIn(store: store)
     }
 }
 
@@ -356,6 +394,7 @@ struct BoardCard: View {
     let board: BoardMeta
     let thumb: UIImage?
     let version: Int
+    var match: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -374,8 +413,13 @@ struct BoardCard: View {
             .id(version)
             VStack(alignment: .leading, spacing: 2) {
                 Text(board.name).font(.headline).lineLimit(1)
-                Text(board.updatedDate, format: .relative(presentation: .named))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                if let m = match {
+                    Label(m, systemImage: "text.magnifyingglass")
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                } else {
+                    Text(board.updatedDate, format: .relative(presentation: .named))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             .padding(.horizontal, 4)
         }
