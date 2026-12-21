@@ -19,7 +19,19 @@ enum BoardRenderer {
         light.performAsCurrent {
             ctx.saveGState()
             ctx.translateBy(x: -rect.minX, y: -rect.minY)
+            let ends = ConnectorPath.allEnds(file.items)
             for it in file.items {
+                if it.t == .connector {
+                    guard let e = ends[it.id] else { continue }
+                    let o = BoardCanvas.origin
+                    let path = ConnectorPath.path(from: CGPoint(x: e.0.x + o, y: e.0.y + o), to: CGPoint(x: e.1.x + o, y: e.1.y + o), arrow: it.hasArrow)
+                    path.lineWidth = 2.5
+                    path.lineCapStyle = .round
+                    path.lineJoinStyle = .round
+                    Palette.ink(it.c).setStroke()
+                    path.stroke()
+                    continue
+                }
                 let f = it.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin)
                 guard f.intersects(rect.insetBy(dx: -20, dy: -20)) else { continue }
                 drawItem(it, frame: f, boardID: boardID, store: store, ctx: ctx)
@@ -59,6 +71,8 @@ enum BoardRenderer {
                 drawText(it.text, font: it.textFont.font(size: 18, weight: .medium), color: Palette.ink("graphite"),
                          in: f.insetBy(dx: 14, dy: 8), center: true)
             }
+        case .connector:
+            return
         case .image:
             guard let img = store.image(boardID, it.file) else { return }
             ctx.saveGState()

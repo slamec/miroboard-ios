@@ -136,8 +136,8 @@ final class MiroBoardUITests: XCTestCase {
 
         // Select both with a rectangle (Select mode is on after adding a shape) and group them.
         let win2 = app.windows.firstMatch
-        win2.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.16))
-            .press(forDuration: 0.2, thenDragTo: win2.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.78)))
+        win2.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.67))
+            .press(forDuration: 0.2, thenDragTo: win2.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.45)))
         sleep(1)
         snap("selected-two")
         let group = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Group")).firstMatch

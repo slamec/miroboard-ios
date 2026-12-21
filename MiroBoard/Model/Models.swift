@@ -50,7 +50,7 @@ struct LibraryFile: Codable {
 // MARK: - Things placed on a board (everything except ink, which PencilKit keeps)
 
 enum ItemKind: String, Codable {
-    case note, text, shape, image
+    case note, text, shape, image, connector
 }
 
 enum ShapeKind: String, Codable, CaseIterable, Identifiable {
@@ -139,6 +139,9 @@ struct BoardItem: Codable, Identifiable, Equatable {
     var cut: Bool?          // photo with transparent background
     var g: String?          // group: items with the same value are selected and moved together
     var lk: Bool?           // locked: can't be moved, resized or deleted until unlocked
+    var a: String?          // connector: the item it starts at
+    var b: String?          // connector: the item it points to
+    var ae: Bool?           // connector: arrowhead at the end (nil = yes)
 
     init(id: String = makeID(), t: ItemKind, frame: CGRect, c: String? = nil, text: String? = nil) {
         self.id = id; self.t = t
@@ -152,6 +155,7 @@ struct BoardItem: Codable, Identifiable, Equatable {
     }
     var fontSize: CGFloat { CGFloat(fs ?? 26) }
     var isLocked: Bool { lk == true }
+    var hasArrow: Bool { ae ?? true }
     var textFont: TextFont { ff ?? .sans }
 }
 

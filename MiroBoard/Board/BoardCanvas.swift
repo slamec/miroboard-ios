@@ -60,6 +60,9 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     private var drag: Drag?
     private var marqueeStart: CGPoint?
     private let marquee = UIView()
+    /// Set after "Connect to…": the next item tapped gets an arrow from this one.
+    private var connectFrom: String?
+    private let hint = UILabel()
     private var saveTimer: Timer?
     private var dirty = false
     private var didPlaceView = false
@@ -115,6 +118,21 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         marquee.layer.borderWidth = 1.5
         marquee.layer.cornerRadius = 4
         view.addSubview(marquee)
+        hint.text = "  Tap the item to connect to  "
+        hint.font = .preferredFont(forTextStyle: .subheadline)
+        hint.textColor = .white
+        hint.backgroundColor = Palette.accent
+        hint.layer.cornerRadius = 16
+        hint.layer.masksToBounds = true
+        hint.textAlignment = .center
+        hint.isHidden = true
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(hint)
+        NSLayoutConstraint.activate([
+            hint.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            hint.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 72),
+            hint.heightAnchor.constraint(equalToConstant: 32),
+        ])
 
         itemsLayer.layer.anchorPoint = .zero
         itemsLayer.frame = CGRect(x: 0, y: 0, width: BoardCanvas.size, height: BoardCanvas.size)
@@ -125,6 +143,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         canvas.insertSubview(grid, at: 0)
 
         for it in items { addView(for: it) }
+        updateConnectors()
 
         toolPicker.stateAutosaveName = "MiroBoard"
         toolPicker.addObserver(self)
@@ -317,6 +336,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             if let v = views[it.id] { v.apply(it) } else { addView(for: it) }
         }
         reorderViews()
+        updateConnectors()
         setSelection(selection.filter { keep.contains($0) })
     }
 
@@ -338,6 +358,23 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         f(&items[i])
         views[id]?.apply(items[i])
+        if items[i].t != .connector { updateConnectors(touching: id) }
+    }
+
+    /// Re-routes connectors (all of them, or those attached to one item).
+    private func updateConnectors(touching id: String? = nil) {
+        var frames: [String: CGRect] = [:]
+        for it in items where it.t != .connector { frames[it.id] = it.frame }
+        for i in items.indices where items[i].t == .connector {
+            let c = items[i]
+            if let id = id, c.a != id && c.b != id { continue }
+            guard let a = c.a.flatMap({ frames[$0] }), let b = c.b.flatMap({ frames[$0] }) else { continue }
+            let e = ConnectorPath.ends(a, b)
+            let box = CGRect(x: min(e.0.x, e.1.x), y: min(e.0.y, e.1.y), width: abs(e.1.x - e.0.x), height: abs(e.1.y - e.0.y)).insetBy(dx: -14, dy: -14)
+            items[i].frame = box
+            views[c.id]?.ends = e
+            views[c.id]?.apply(items[i])
+        }
     }
 
     /// Items under a canvas point, top first.
@@ -345,6 +382,13 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         let z = canvas.zoomScale
         let slop = 8 / z
         for it in items.reversed() {
+            if it.t == .connector {
+                guard let e = views[it.id]?.ends else { continue }
+                let o = BoardCanvas.origin
+                let d = ConnectorPath.distance(p, CGPoint(x: e.0.x + o, y: e.0.y + o), CGPoint(x: e.1.x + o, y: e.1.y + o))
+                if d < 16 / z { return it }
+                continue
+            }
             let f = it.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin)
             let hit = (it.t == .shape && (it.s ?? .rect).isOpen) ? f.insetBy(dx: -slop, dy: -max(slop, 18 / z)) : f.insetBy(dx: -slop, dy: -slop)
             if hit.contains(p) { return it }
@@ -405,6 +449,11 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     @objc private func onTap(_ g: UITapGestureRecognizer) {
         let p = g.location(in: itemsLayer)
+        if let from = connectFrom {
+            endConnecting()
+            if let it = item(at: p), it.t != .connector, it.id != from { connect(from, it.id) }
+            return
+        }
         if let it = item(at: p) {
             if editingID == it.id { return }
             if selectedID == it.id, views[it.id]?.hasText == true, !it.isLocked {
@@ -440,7 +489,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
                 drag = Drag(ids: [it.id], starts: [it.id: it.frame], before: items, resize: true, inkBefore: canvas.drawing, riders: [])
             } else if let it = item(at: p) {
                 if !selection.contains(it.id) { select(it.id) }
-                let moving = selectedItems.filter { !$0.isLocked }
+                let moving = selectedItems.filter { !$0.isLocked && $0.t != .connector }
                 guard !moving.isEmpty else { drag = nil; return }
                 let frames = moving.map { $0.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin) }
                 drag = Drag(ids: moving.map(\.id), starts: Dictionary(uniqueKeysWithValues: moving.map { ($0.id, $0.frame) }),
@@ -582,6 +631,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         let before = items
         items.append(contentsOf: new)
         new.forEach { addView(for: $0) }
+        updateConnectors()
         recordUndo(before, name: name)
         if new.count == 1, let it = new.first {
             if mode == .draw && !edit { setMode(.select) }
@@ -637,11 +687,13 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     // MARK: Item actions (on the selection)
 
-    private var movableSelection: [BoardItem] { selectedItems.filter { !$0.isLocked } }
+    private var movableSelection: [BoardItem] { selectedItems.filter { !$0.isLocked && $0.t != .connector } }
 
     func deleteSelected() {
-        let gone = Set(movableSelection.map(\.id))
+        var gone = Set(selectedItems.filter { !$0.isLocked }.map(\.id))
         guard !gone.isEmpty else { return }
+        // Connectors go with the items they join.
+        for c in items where c.t == .connector && (gone.contains(c.a ?? "") || gone.contains(c.b ?? "")) { gone.insert(c.id) }
         finishEditing()
         let before = items
         items.removeAll { gone.contains($0.id) }
@@ -654,9 +706,14 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         let src = selectedItems
         guard !src.isEmpty else { return }
         var groups: [String: String] = [:]
-        let copies: [BoardItem] = src.map { it in
+        let newIDs = Dictionary(uniqueKeysWithValues: src.map { ($0.id, makeID()) })
+        let copies: [BoardItem] = src.compactMap { it in
             var copy = it
-            copy.id = makeID()
+            copy.id = newIDs[it.id]!
+            if it.t == .connector {
+                guard let a = it.a.flatMap({ newIDs[$0] }), let b = it.b.flatMap({ newIDs[$0] }) else { return nil }
+                copy.a = a; copy.b = b
+            }
             copy.x += 30; copy.y += 30
             copy.lk = nil
             if let g = it.g { copy.g = groups[g] ?? { let n = makeID(); groups[g] = n; return n }() }
@@ -766,6 +823,49 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         recordUndo(before, name: "Align")
     }
 
+    // MARK: Connectors
+
+    func startConnecting(from id: String) {
+        connectFrom = id
+        hint.isHidden = false
+        editMenu.dismissMenu()
+    }
+
+    private func endConnecting() {
+        connectFrom = nil
+        hint.isHidden = true
+    }
+
+    func connect(_ a: String, _ b: String) {
+        guard a != b, !items.contains(where: { $0.t == .connector && $0.a == a && $0.b == b }) else { return }
+        var c = BoardItem(t: .connector, frame: .zero, c: "graphite")
+        c.a = a; c.b = b
+        let before = items
+        // Connectors sit under the items they join.
+        let firstIndex = items.firstIndex { $0.id == a || $0.id == b } ?? 0
+        items.insert(c, at: firstIndex)
+        addView(for: c)
+        reorderViews()
+        updateConnectors()
+        recordUndo(before, name: "Connect")
+        select(c.id)
+    }
+
+    func setArrow(_ on: Bool) {
+        guard let id = selectedID else { return }
+        let before = items
+        change(id) { $0.ae = on ? nil : false }
+        recordUndo(before, name: on ? "Show Arrow" : "Hide Arrow")
+    }
+
+    func reverseConnector() {
+        guard let id = selectedID else { return }
+        let before = items
+        change(id) { c in let a = c.a; c.a = c.b; c.b = a }
+        updateConnectors(touching: nil)
+        recordUndo(before, name: "Reverse")
+    }
+
     // MARK: Copy and paste
 
     func copySelected() {
@@ -801,10 +901,15 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             let box = clips.map(\.item.frame).reduce(CGRect.null) { $0.union($1) }
             let dx = Double(c.x - box.midX), dy = Double(c.y - box.midY)
             var groups: [String: String] = [:]
+            let newIDs = Dictionary(clips.map { ($0.item.id, makeID()) }, uniquingKeysWith: { a, _ in a })
             var new: [BoardItem] = []
             for clip in clips {
                 var it = clip.item
-                it.id = makeID()
+                it.id = newIDs[it.id] ?? makeID()
+                if it.t == .connector {
+                    guard let a = it.a.flatMap({ newIDs[$0] }), let b = it.b.flatMap({ newIDs[$0] }) else { continue }
+                    it.a = a; it.b = b
+                }
                 it.x += dx; it.y += dy
                 it.lk = nil
                 if let g = it.g { it.g = groups[g] ?? { let n = makeID(); groups[g] = n; return n }() }
@@ -874,8 +979,26 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             acts.append(action("Duplicate", "plus.square.on.square") { $0.duplicateSelected() })
             return UIMenu(children: acts)
         }
+        if sel.count == 1, let c = sel.first, c.t == .connector {
+            let colours = Palette.inkNames.map { name in
+                UIAction(title: name.capitalized, image: swatch(Palette.ink(name)), state: c.c == name ? .on : .off) { [weak self] _ in self?.setColor(name) }
+            }
+            acts.append(UIMenu(title: "Colour", image: UIImage(systemName: "paintpalette"), children: colours))
+            acts.append(c.hasArrow ? action("Hide Arrow", "line.diagonal") { $0.setArrow(false) }
+                                   : action("Show Arrow", "arrow.right") { $0.setArrow(true) })
+            acts.append(action("Reverse", "arrow.left.arrow.right") { $0.reverseConnector() })
+            acts.append(action("Delete", "trash", destructive: true) { $0.deleteSelected() })
+            return UIMenu(children: acts)
+        }
         if sel.count == 1, let it = sel.first, views[it.id]?.hasText == true {
             acts.append(action("Edit", "character.cursor.ibeam") { $0.startEditing(it.id) })
+        }
+        if sel.count == 1, let it = sel.first {
+            acts.append(action("Connect to…", "arrow.up.right") { $0.startConnecting(from: it.id) })
+        }
+        let joinable = sel.filter { $0.t != .connector }
+        if sel.count == 2, joinable.count == 2 {
+            acts.append(action("Connect", "arrow.up.right") { $0.connect(joinable[0].id, joinable[1].id) })
         }
         acts.append(action("Copy", "doc.on.doc") { $0.copySelected() })
         acts.append(action("Cut", "scissors") { $0.cutSelected() })

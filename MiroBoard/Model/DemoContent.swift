@@ -37,11 +37,11 @@ enum DemoContent {
             note(-460, -240, "yellow", "Goals\n• Launch the new onboarding\n• Fewer support tickets"),
             note(-200, -240, "blue", "Team\n• Hire 2 engineers\n• Offsite in Brno"),
             note(60, -240, "pink", "Risks\n• Vendor contract ends\n• Holidays in Feb"),
-            shape(-460, 40, 200, 110, .rounded, "purple", "January"),
-            shape(-200, 40, 200, 110, .rounded, "blue", "February"),
-            shape(60, 40, 200, 110, .rounded, "green", "March"),
-            shape(-250, 75, 40, 40, .arrow, "graphite", ""),
-            shape(10, 75, 40, 40, .arrow, "graphite", ""),
+            withID("jan", shape(-460, 40, 200, 110, .rounded, "purple", "January")),
+            withID("feb", shape(-200, 40, 200, 110, .rounded, "blue", "February")),
+            withID("mar", shape(60, 40, 200, 110, .rounded, "green", "March")),
+            connector("jan", "feb"),
+            connector("feb", "mar"),
         ], ink: [
             underline(x: -460, y: -272, width: 330, color: "orange"),
             circle(center: CGPoint(x: 160, y: -150), rx: 150, ry: 120, color: "red", width: 3.5),
@@ -61,6 +61,18 @@ enum DemoContent {
             store.setThumbnail(meta.id, t)
         }
         Thread.sleep(forTimeInterval: 0.01)   // distinct edit times
+    }
+
+    private static func withID(_ id: String, _ it: BoardItem) -> BoardItem {
+        var it = it
+        it.id = id
+        return it
+    }
+
+    private static func connector(_ a: String, _ b: String) -> BoardItem {
+        var c = BoardItem(t: .connector, frame: .zero, c: "graphite")
+        c.a = a; c.b = b
+        return c
     }
 
     private static func note(_ x: Double, _ y: Double, _ c: String, _ t: String) -> BoardItem {

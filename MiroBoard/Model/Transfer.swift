@@ -42,6 +42,9 @@ enum Transfer {
         if let ff = it.ff { o["ff"] = ff.rawValue }
         if let s = it.s { o["s"] = s.rawValue }
         if let g = it.g { o["g"] = g }
+        if let a = it.a { o["a"] = a }
+        if let b = it.b { o["b"] = b }
+        if let ae = it.ae { o["ae"] = ae }
         if it.isLocked { o["lk"] = true }
         if it.t == .image {
             guard let file = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, file)) else { return nil }
@@ -140,6 +143,7 @@ enum Transfer {
         case "text": kind = .text
         case "shape": kind = .shape
         case "img": kind = .image
+        case "connector": kind = .connector
         default: return nil
         }
         let frame = CGRect(x: num(o["x"]) ?? 0, y: num(o["y"]) ?? 0, width: num(o["w"]) ?? 200, height: num(o["h"]) ?? 150)
@@ -148,6 +152,9 @@ enum Transfer {
         it.ff = (o["ff"] as? String).flatMap(TextFont.init(rawValue:))
         it.s = (o["s"] as? String).flatMap(ShapeKind.init(rawValue:))
         it.g = o["g"] as? String
+        it.a = o["a"] as? String
+        it.b = o["b"] as? String
+        it.ae = o["ae"] as? Bool
         it.lk = (o["lk"] as? Bool) == true ? true : nil
         if kind == .image {
             guard let src = o["src"] as? String, src.hasPrefix("data:"), let comma = src.firstIndex(of: ","),

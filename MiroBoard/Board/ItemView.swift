@@ -15,6 +15,8 @@ final class ItemView: UIView, UITextViewDelegate {
     private var imageView: UIImageView?
 
     var isSelected = false { didSet { updateSelection() } }
+    /// For a connector: where it starts and ends, in world coordinates.
+    var ends: (CGPoint, CGPoint)? { didSet { setNeedsLayout() } }
     /// The resize handle shows only when this item is selected on its own.
     var showsHandle = true { didSet { updateSelection() } }
     private(set) var isEditing = false
@@ -37,7 +39,7 @@ final class ItemView: UIView, UITextViewDelegate {
         switch item.t {
         case .note, .text: return true
         case .shape: return !(item.s ?? .rect).isOpen
-        case .image: return false
+        case .image, .connector: return false
         }
     }
 
@@ -58,6 +60,12 @@ final class ItemView: UIView, UITextViewDelegate {
             shapeLayer.lineCap = .round
             layer.addSublayer(shapeLayer)
             if hasText { addTextView(inset: UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)) }
+        case .connector:
+            shapeLayer.lineWidth = 2.5
+            shapeLayer.lineJoin = .round
+            shapeLayer.lineCap = .round
+            shapeLayer.fillColor = UIColor.clear.cgColor
+            layer.addSublayer(shapeLayer)
         case .image:
             let iv = UIImageView(image: image)
             iv.contentMode = .scaleAspectFill
@@ -114,6 +122,8 @@ final class ItemView: UIView, UITextViewDelegate {
             textView?.font = item.textFont.font(size: 18, weight: .medium)
             textView?.textColor = Palette.ink("graphite")
             textView?.textAlignment = .center
+        case .connector:
+            shapeLayer.strokeColor = Palette.ink(item.c).resolvedColor(with: traitCollection).cgColor
         case .image:
             break
         }
@@ -131,6 +141,12 @@ final class ItemView: UIView, UITextViewDelegate {
             shapeLayer.path = ShapePath.path(item.s ?? .rect, size: b.size).cgPath
         }
         imageView?.frame = b
+        if item.t == .connector, let e = ends {
+            let o = CGPoint(x: item.frame.minX, y: item.frame.minY)
+            shapeLayer.frame = b
+            shapeLayer.path = ConnectorPath.path(from: CGPoint(x: e.0.x - o.x, y: e.0.y - o.y),
+                                                 to: CGPoint(x: e.1.x - o.x, y: e.1.y - o.y), arrow: item.hasArrow).cgPath
+        }
         if let tv = textView {
             if item.t == .shape {
                 let fit = tv.sizeThatFits(CGSize(width: b.width, height: .greatestFiniteMagnitude))
@@ -153,6 +169,16 @@ final class ItemView: UIView, UITextViewDelegate {
     }
 
     private func updateSelection() {
+        if item.t == .connector {
+            selectionLayer.isHidden = true
+            handle.isHidden = true
+            shapeLayer.lineWidth = isSelected ? 5 : 2.5
+            shapeLayer.shadowColor = Palette.accent.cgColor
+            shapeLayer.shadowOpacity = isSelected ? 0.6 : 0
+            shapeLayer.shadowRadius = 4
+            shapeLayer.shadowOffset = .zero
+            return
+        }
         selectionLayer.isHidden = !isSelected
         handle.isHidden = !isSelected || !showsHandle || isEditing || item.t == .text || item.isLocked
     }

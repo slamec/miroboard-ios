@@ -85,3 +85,59 @@ enum ShapePath {
         }
     }
 }
+
+/// Lines that join two items: they start and end at the items' edges, so they follow when
+/// either item moves.
+enum ConnectorPath {
+    /// Where a line from the centre of `r` towards `p` leaves `r` (plus a small gap).
+    static func exit(_ r: CGRect, toward p: CGPoint, gap: CGFloat = 6) -> CGPoint {
+        let c = CGPoint(x: r.midX, y: r.midY)
+        let dx = p.x - c.x, dy = p.y - c.y
+        guard abs(dx) > 0.001 || abs(dy) > 0.001 else { return c }
+        let hw = r.width / 2 + gap, hh = r.height / 2 + gap
+        let tx = abs(dx) > 0.001 ? hw / abs(dx) : .greatestFiniteMagnitude
+        let ty = abs(dy) > 0.001 ? hh / abs(dy) : .greatestFiniteMagnitude
+        let t = min(1, min(tx, ty))
+        return CGPoint(x: c.x + dx * t, y: c.y + dy * t)
+    }
+
+    /// Start and end of a connector between two boxes.
+    static func ends(_ a: CGRect, _ b: CGRect) -> (CGPoint, CGPoint) {
+        let ca = CGPoint(x: a.midX, y: a.midY), cb = CGPoint(x: b.midX, y: b.midY)
+        return (exit(a, toward: cb), exit(b, toward: ca))
+    }
+
+    static func path(from p: CGPoint, to q: CGPoint, arrow: Bool) -> UIBezierPath {
+        let path = UIBezierPath()
+        path.move(to: p)
+        path.addLine(to: q)
+        if arrow {
+            let ang = atan2(q.y - p.y, q.x - p.x), len: CGFloat = 16
+            path.move(to: CGPoint(x: q.x - cos(ang - 0.45) * len, y: q.y - sin(ang - 0.45) * len))
+            path.addLine(to: q)
+            path.addLine(to: CGPoint(x: q.x - cos(ang + 0.45) * len, y: q.y - sin(ang + 0.45) * len))
+        }
+        return path
+    }
+
+    /// Distance from `p` to the segment `a`–`b`.
+    static func distance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = dx * dx + dy * dy
+        guard len2 > 0 else { return hypot(p.x - a.x, p.y - a.y) }
+        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+    }
+
+    /// Ends of every connector on a board, by connector id (world coordinates).
+    static func allEnds(_ items: [BoardItem]) -> [String: (CGPoint, CGPoint)] {
+        var frames: [String: CGRect] = [:]
+        for it in items where it.t != .connector { frames[it.id] = it.frame }
+        var out: [String: (CGPoint, CGPoint)] = [:]
+        for it in items where it.t == .connector {
+            guard let a = it.a.flatMap({ frames[$0] }), let b = it.b.flatMap({ frames[$0] }) else { continue }
+            out[it.id] = ends(a, b)
+        }
+        return out
+    }
+}
