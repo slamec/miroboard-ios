@@ -15,6 +15,8 @@ final class ItemView: UIView, UITextViewDelegate {
     private var imageView: UIImageView?
 
     var isSelected = false { didSet { updateSelection() } }
+    /// The resize handle shows only when this item is selected on its own.
+    var showsHandle = true { didSet { updateSelection() } }
     private(set) var isEditing = false
 
     static let handleSize: CGFloat = 26
@@ -116,6 +118,8 @@ final class ItemView: UIView, UITextViewDelegate {
             break
         }
         if let tv = textView, !isEditing, tv.text != (item.text ?? "") { tv.text = item.text ?? "" }
+        selectionLayer.lineDashPattern = item.isLocked ? [6, 5] : nil
+        updateSelection()
         setNeedsLayout()
     }
 
@@ -150,7 +154,7 @@ final class ItemView: UIView, UITextViewDelegate {
 
     private func updateSelection() {
         selectionLayer.isHidden = !isSelected
-        handle.isHidden = !isSelected || isEditing || (item.t == .text)
+        handle.isHidden = !isSelected || !showsHandle || isEditing || item.t == .text || item.isLocked
     }
 
     /// Where the resize handle sits, in the item's own coordinates.

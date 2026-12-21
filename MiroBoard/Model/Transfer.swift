@@ -41,6 +41,8 @@ enum Transfer {
         if let fs = it.fs { o["fs"] = fs }
         if let ff = it.ff { o["ff"] = ff.rawValue }
         if let s = it.s { o["s"] = s.rawValue }
+        if let g = it.g { o["g"] = g }
+        if it.isLocked { o["lk"] = true }
         if it.t == .image {
             guard let file = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, file)) else { return nil }
             let mime = (file as NSString).pathExtension.lowercased() == "png" ? "image/png" : "image/jpeg"
@@ -145,6 +147,8 @@ enum Transfer {
         it.fs = num(o["fs"])
         it.ff = (o["ff"] as? String).flatMap(TextFont.init(rawValue:))
         it.s = (o["s"] as? String).flatMap(ShapeKind.init(rawValue:))
+        it.g = o["g"] as? String
+        it.lk = (o["lk"] as? Bool) == true ? true : nil
         if kind == .image {
             guard let src = o["src"] as? String, src.hasPrefix("data:"), let comma = src.firstIndex(of: ","),
                   let data = Data(base64Encoded: String(src[src.index(after: comma)...])) else { return nil }

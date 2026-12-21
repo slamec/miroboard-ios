@@ -134,6 +134,18 @@ final class MiroBoardUITests: XCTestCase {
         sleep(1)
         snap("shape")
 
+        // Select both with a rectangle (Select mode is on after adding a shape) and group them.
+        let win2 = app.windows.firstMatch
+        win2.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.16))
+            .press(forDuration: 0.2, thenDragTo: win2.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.78)))
+        sleep(1)
+        snap("selected-two")
+        let group = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Group")).firstMatch
+        XCTAssertTrue(group.waitForExistence(timeout: 4), "menu offers Group for several items")
+        if group.exists { group.tap() }
+        sleep(1)
+        snap("grouped")
+
         // Background lines.
         press("more")
         tapMenuItem("Lines")

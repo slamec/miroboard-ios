@@ -32,7 +32,9 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     private(set) var items: [BoardItem] = []
     private var views: [String: ItemView] = [:]
-    private(set) var selectedID: String?
+    /// Selected items, in board order. One item, a group, or anything picked with the rectangle.
+    private(set) var selection: [String] = []
+    var selectedID: String? { selection.count == 1 ? selection[0] : nil }
     private var editingID: String?
     private var textBefore: [BoardItem]?
 
@@ -46,7 +48,18 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     private var editMenu: UIEditMenuInteraction!
     private var menuPoint: CGPoint = .zero          // canvas coordinates of the last menu
 
-    private var drag: (id: String, start: CGRect, before: [BoardItem], resize: Bool)?
+    /// An item drag in progress: what moves, where it started, and the ink riding along.
+    private struct Drag {
+        var ids: [String]
+        var starts: [String: CGRect]
+        var before: [BoardItem]
+        var resize: Bool
+        var inkBefore: PKDrawing
+        var riders: [Int]
+    }
+    private var drag: Drag?
+    private var marqueeStart: CGPoint?
+    private let marquee = UIView()
     private var saveTimer: Timer?
     private var dirty = false
     private var didPlaceView = false
@@ -64,6 +77,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     var canUndo: Bool { boardUndo.canUndo }
     var canRedo: Bool { boardUndo.canRedo }
     var selectedItem: BoardItem? { items.first { $0.id == selectedID } }
+    var selectedItems: [BoardItem] { items.filter { selection.contains($0.id) } }
 
     // MARK: Setup
 
@@ -94,6 +108,13 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         canvas.drawingPolicy = fingerDraws ? .anyInput : .pencilOnly
         canvas.contentSize = CGSize(width: BoardCanvas.size, height: BoardCanvas.size)
         view.addSubview(canvas)
+        marquee.isHidden = true
+        marquee.isUserInteractionEnabled = false
+        marquee.backgroundColor = Palette.accent.withAlphaComponent(0.08)
+        marquee.layer.borderColor = Palette.accent.cgColor
+        marquee.layer.borderWidth = 1.5
+        marquee.layer.cornerRadius = 4
+        view.addSubview(marquee)
 
         itemsLayer.layer.anchorPoint = .zero
         itemsLayer.frame = CGRect(x: 0, y: 0, width: BoardCanvas.size, height: BoardCanvas.size)
@@ -265,23 +286,25 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
 
     @objc private func undoChanged() { onStateChange?() }
 
-    /// Records an undo step that puts the items back to `before`.
-    private func recordUndo(_ before: [BoardItem], name: String) {
+    /// Records an undo step that puts the items (and, when given, the ink) back as they were.
+    private func recordUndo(_ before: [BoardItem], name: String, inkBefore: PKDrawing? = nil) {
         let after = items
-        guard before != after else { return }
+        let inkAfter = inkBefore == nil ? nil : canvas.drawing
+        guard before != after || inkBefore != nil else { return }
         boardUndo.registerUndo(withTarget: self) { target in
-            target.restore(before, redoTo: after, name: name)
+            target.restore(before, inkBefore, redoTo: after, inkAfter, name: name)
         }
         boardUndo.setActionName(name)
         markDirty()
         onStateChange?()
     }
 
-    private func restore(_ list: [BoardItem], redoTo: [BoardItem], name: String) {
+    private func restore(_ list: [BoardItem], _ ink: PKDrawing?, redoTo: [BoardItem], _ redoInk: PKDrawing?, name: String) {
         boardUndo.registerUndo(withTarget: self) { target in
-            target.restore(redoTo, redoTo: list, name: name)
+            target.restore(redoTo, redoInk, redoTo: list, ink, name: name)
         }
         boardUndo.setActionName(name)
+        if let ink = ink { canvas.drawing = ink }
         setItems(list)
         markDirty()
     }
@@ -294,9 +317,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             if let v = views[it.id] { v.apply(it) } else { addView(for: it) }
         }
         reorderViews()
-        if let s = selectedID, !keep.contains(s) { selectedID = nil }
-        views.values.forEach { $0.isSelected = $0.item.id == selectedID }
-        onStateChange?()
+        setSelection(selection.filter { keep.contains($0) })
     }
 
     // MARK: Item views
@@ -332,16 +353,35 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     }
 
     private func onResizeHandle(_ p: CGPoint) -> Bool {
-        guard let id = selectedID, let v = views[id], let it = selectedItem, it.t != .text else { return false }
+        guard let id = selectedID, let v = views[id], let it = selectedItem, it.t != .text, !it.isLocked else { return false }
         let c = v.convert(v.handleCenter, to: itemsLayer)
         return hypot(p.x - c.x, p.y - c.y) < 30 / canvas.zoomScale
     }
 
+    /// Selects an item, or its whole group.
     func select(_ id: String?) {
-        if editingID != nil && editingID != id { finishEditing() }
-        selectedID = id
-        views.values.forEach { $0.isSelected = $0.item.id == id }
+        setSelection(id.map(groupMembers) ?? [])
+    }
+
+    func setSelection(_ ids: [String]) {
+        if let e = editingID, ids != [e] { finishEditing() }
+        let set = Set(ids)
+        selection = items.map(\.id).filter { set.contains($0) }
+        let single = selection.count == 1
+        for v in views.values {
+            v.isSelected = set.contains(v.item.id)
+            v.showsHandle = single
+        }
         onStateChange?()
+    }
+
+    func selectAll() {
+        setSelection(items.filter { !$0.isLocked }.map(\.id))
+    }
+
+    private func groupMembers(of id: String) -> [String] {
+        guard let g = items.first(where: { $0.id == id })?.g else { return [id] }
+        return items.filter { $0.g == g }.map(\.id)
     }
 
     // MARK: Gestures
@@ -349,8 +389,11 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         let p = g.location(in: itemsLayer)
         if g === panGR {
+            guard editingID == nil else { return false }
             if onResizeHandle(p) { return true }
-            return item(at: p) != nil && editingID == nil
+            if item(at: p) != nil { return true }
+            // On empty space in Select mode, one finger draws a selection rectangle.
+            return mode == .select
         }
         return true
     }
@@ -364,8 +407,10 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         let p = g.location(in: itemsLayer)
         if let it = item(at: p) {
             if editingID == it.id { return }
-            if selectedID == it.id, views[it.id]?.hasText == true {
+            if selectedID == it.id, views[it.id]?.hasText == true, !it.isLocked {
                 startEditing(it.id)
+            } else if selection.count > 1, selection.contains(it.id) {
+                showMenu(at: p)
             } else {
                 finishEditing()
                 select(it.id)
@@ -392,35 +437,86 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         case .began:
             editMenu.dismissMenu()
             if onResizeHandle(p), let it = selectedItem {
-                drag = (it.id, it.frame, items, true)
+                drag = Drag(ids: [it.id], starts: [it.id: it.frame], before: items, resize: true, inkBefore: canvas.drawing, riders: [])
             } else if let it = item(at: p) {
-                select(it.id)
-                drag = (it.id, it.frame, items, false)
+                if !selection.contains(it.id) { select(it.id) }
+                let moving = selectedItems.filter { !$0.isLocked }
+                guard !moving.isEmpty else { drag = nil; return }
+                let frames = moving.map { $0.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin) }
+                drag = Drag(ids: moving.map(\.id), starts: Dictionary(uniqueKeysWithValues: moving.map { ($0.id, $0.frame) }),
+                            before: items, resize: false, inkBefore: canvas.drawing, riders: inkRiding(on: frames))
+            } else if mode == .select {
+                finishEditing()
+                marqueeStart = p
+                updateMarquee(to: p)
             }
         case .changed:
+            if marqueeStart != nil { updateMarquee(to: p); return }
             guard let d = drag else { return }
             let t = g.translation(in: itemsLayer)
-            change(d.id) { it in
-                var f = d.start
-                if d.resize {
-                    f.size.width = max(40, d.start.width + t.x)
-                    f.size.height = max(30, d.start.height + t.y)
-                    if it.t == .image, d.start.width > 0 {
-                        f.size.height = f.width * d.start.height / d.start.width
+            for id in d.ids {
+                guard let start = d.starts[id] else { continue }
+                change(id) { it in
+                    var f = start
+                    if d.resize {
+                        f.size.width = max(40, start.width + t.x)
+                        f.size.height = max(30, start.height + t.y)
+                        if it.t == .image, start.width > 0 { f.size.height = f.width * start.height / start.width }
+                    } else {
+                        f.origin.x += t.x
+                        f.origin.y += t.y
                     }
-                } else {
-                    f.origin.x += t.x
-                    f.origin.y += t.y
+                    it.frame = f.integral
                 }
-                it.frame = f.integral
+            }
+            if !d.riders.isEmpty {
+                let dx = round(t.x), dy = round(t.y)
+                var strokes = d.inkBefore.strokes
+                for i in d.riders where i < strokes.count {
+                    strokes[i].transform = strokes[i].transform.concatenating(CGAffineTransform(translationX: dx, y: dy))
+                }
+                canvas.drawing = PKDrawing(strokes: strokes)
             }
         case .ended, .cancelled, .failed:
+            if let start = marqueeStart {
+                marqueeStart = nil
+                marquee.isHidden = true
+                let r = CGRect(x: min(start.x, p.x), y: min(start.y, p.y), width: abs(p.x - start.x), height: abs(p.y - start.y))
+                var ids: [String] = []
+                for it in items where !it.isLocked && it.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin).intersects(r) {
+                    ids.append(contentsOf: groupMembers(of: it.id))
+                }
+                setSelection(ids)
+                if !ids.isEmpty { showMenu(at: CGPoint(x: r.midX, y: r.minY)) }
+                return
+            }
             guard let d = drag else { return }
             drag = nil
-            recordUndo(d.before, name: d.resize ? "Resize" : "Move")
+            recordUndo(d.before, name: d.resize ? "Resize" : "Move", inkBefore: d.riders.isEmpty ? nil : d.inkBefore)
         default:
             break
         }
+    }
+
+    /// Strokes drawn on top of these items (at least three quarters inside one of them).
+    private func inkRiding(on frames: [CGRect]) -> [Int] {
+        var out: [Int] = []
+        for (i, stroke) in canvas.drawing.strokes.enumerated() {
+            let b = stroke.renderBounds
+            let area = max(1, b.width * b.height)
+            for f in frames {
+                let x = b.intersection(f)
+                if !x.isNull, x.width * x.height >= area * 0.75 { out.append(i); break }
+            }
+        }
+        return out
+    }
+
+    private func updateMarquee(to p: CGPoint) {
+        guard let s = marqueeStart else { return }
+        let r = CGRect(x: min(s.x, p.x), y: min(s.y, p.y), width: abs(p.x - s.x), height: abs(p.y - s.y))
+        marquee.frame = itemsLayer.convert(r, to: view)
+        marquee.isHidden = false
     }
 
     // MARK: Typing
@@ -481,8 +577,8 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         return it
     }
 
-    private func insert(_ newItems: [BoardItem], name: String, edit: Bool = false) {
-        let new = newItems.count == 1 ? newItems.map(nudged) : newItems
+    private func insert(_ newItems: [BoardItem], name: String, edit: Bool = false, nudge: Bool = true) {
+        let new = nudge && newItems.count == 1 ? newItems.map(nudged) : newItems
         let before = items
         items.append(contentsOf: new)
         new.forEach { addView(for: $0) }
@@ -491,6 +587,9 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
             if mode == .draw && !edit { setMode(.select) }
             select(it.id)
             if edit { startEditing(it.id) }
+        } else if new.count > 1 {
+            if mode == .draw { setMode(.select) }
+            setSelection(new.map(\.id))
         }
     }
 
@@ -536,41 +635,55 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         if let img = UIImage(data: data) { addImages([img]) }
     }
 
-    // MARK: Item actions
+    // MARK: Item actions (on the selection)
+
+    private var movableSelection: [BoardItem] { selectedItems.filter { !$0.isLocked } }
 
     func deleteSelected() {
-        guard let id = selectedID else { return }
+        let gone = Set(movableSelection.map(\.id))
+        guard !gone.isEmpty else { return }
         finishEditing()
         let before = items
-        items.removeAll { $0.id == id }
-        views[id]?.removeFromSuperview(); views[id] = nil
-        selectedID = nil
+        items.removeAll { gone.contains($0.id) }
+        for id in gone { views[id]?.removeFromSuperview(); views[id] = nil }
+        setSelection([])
         recordUndo(before, name: "Delete")
     }
 
     func duplicateSelected() {
-        guard let it = selectedItem else { return }
-        var copy = it
-        copy.id = makeID()
-        copy.x += 30; copy.y += 30
-        if it.t == .image, let f = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, f)) {
-            copy.file = store.addImage(to: boardID, data: data, ext: (f as NSString).pathExtension)
+        let src = selectedItems
+        guard !src.isEmpty else { return }
+        var groups: [String: String] = [:]
+        let copies: [BoardItem] = src.map { it in
+            var copy = it
+            copy.id = makeID()
+            copy.x += 30; copy.y += 30
+            copy.lk = nil
+            if let g = it.g { copy.g = groups[g] ?? { let n = makeID(); groups[g] = n; return n }() }
+            if it.t == .image, let f = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, f)) {
+                copy.file = store.addImage(to: boardID, data: data, ext: (f as NSString).pathExtension)
+            }
+            return copy
         }
-        insert([copy], name: "Duplicate")
+        insert(copies, name: "Duplicate", nudge: false)
     }
 
     func setColor(_ c: String) {
-        guard let id = selectedID else { return }
+        let ids = selectedItems.filter { $0.t != .image }.map(\.id)
+        guard !ids.isEmpty else { return }
         let before = items
-        change(id) { $0.c = c }
+        for id in ids { change(id) { $0.c = c } }
         recordUndo(before, name: "Colour")
     }
 
     func setFont(_ f: TextFont) {
-        guard let id = selectedID else { return }
+        let ids = selectedItems.filter { $0.t != .image }.map(\.id)
+        guard !ids.isEmpty else { return }
         let before = items
-        change(id) { $0.ff = f }
-        if let h = views[id]?.fittingTextHeight() { change(id) { $0.h = Double(h) } }
+        for id in ids {
+            change(id) { $0.ff = f }
+            if let h = views[id]?.fittingTextHeight() { change(id) { $0.h = Double(h) } }
+        }
         recordUndo(before, name: "Font")
     }
 
@@ -586,26 +699,90 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     func sendToBack() { reorderSelected(toFront: false) }
 
     private func reorderSelected(toFront: Bool) {
-        guard let i = items.firstIndex(where: { $0.id == selectedID }) else { return }
+        let ids = Set(selection)
+        guard !ids.isEmpty else { return }
         let before = items
-        let it = items.remove(at: i)
-        if toFront { items.append(it) } else { items.insert(it, at: 0) }
+        let picked = items.filter { ids.contains($0.id) }
+        let rest = items.filter { !ids.contains($0.id) }
+        items = toFront ? rest + picked : picked + rest
         reorderViews()
         recordUndo(before, name: toFront ? "Bring to Front" : "Send to Back")
+    }
+
+    // MARK: Groups, locking, aligning
+
+    var selectionIsGrouped: Bool {
+        let gs = Set(selectedItems.map(\.g))
+        return selection.count > 1 && gs.count == 1 && gs.first! != nil
+    }
+
+    func groupSelected() {
+        guard selection.count > 1 else { return }
+        let before = items
+        let g = makeID()
+        for id in selection { change(id) { $0.g = g } }
+        recordUndo(before, name: "Group")
+    }
+
+    func ungroupSelected() {
+        let before = items
+        for id in selection { change(id) { $0.g = nil } }
+        recordUndo(before, name: "Ungroup")
+    }
+
+    func setLocked(_ on: Bool) {
+        let before = items
+        for id in selection { change(id) { $0.lk = on ? true : nil } }
+        recordUndo(before, name: on ? "Lock" : "Unlock")
+        setSelection(selection)
+    }
+
+    enum Align { case left, centre, right, top, middle, bottom, spreadAcross, spreadDown }
+
+    func align(_ how: Align) {
+        let sel = movableSelection
+        guard sel.count > 1 else { return }
+        let before = items
+        let box = sel.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        switch how {
+        case .left: for it in sel { change(it.id) { $0.x = Double(box.minX) } }
+        case .centre: for it in sel { change(it.id) { $0.x = Double(box.midX) - $0.w / 2 } }
+        case .right: for it in sel { change(it.id) { $0.x = Double(box.maxX) - $0.w } }
+        case .top: for it in sel { change(it.id) { $0.y = Double(box.minY) } }
+        case .middle: for it in sel { change(it.id) { $0.y = Double(box.midY) - $0.h / 2 } }
+        case .bottom: for it in sel { change(it.id) { $0.y = Double(box.maxY) - $0.h } }
+        case .spreadAcross, .spreadDown:
+            let across = how == .spreadAcross
+            let sorted = sel.sorted { across ? $0.x < $1.x : $0.y < $1.y }
+            let total = sorted.reduce(0.0) { $0 + (across ? $1.w : $1.h) }
+            let span = across ? Double(box.width) : Double(box.height)
+            let gap = max(0, (span - total) / Double(sorted.count - 1))
+            var pos = across ? Double(box.minX) : Double(box.minY)
+            for it in sorted {
+                change(it.id) { if across { $0.x = pos } else { $0.y = pos } }
+                pos += (across ? it.w : it.h) + gap
+            }
+        }
+        recordUndo(before, name: "Align")
     }
 
     // MARK: Copy and paste
 
     func copySelected() {
-        guard let it = selectedItem else { return }
+        let sel = selectedItems
+        guard !sel.isEmpty else { return }
         var pasteItems: [String: Any] = [:]
-        var payload = ClipItem(item: it, image: nil)
-        if it.t == .image, let f = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, f)) {
-            payload.image = data
-            if let img = UIImage(data: data) { pasteItems[UTType.png.identifier] = img.pngData() ?? data }
+        let payload: [ClipItem] = sel.map { it in
+            var clip = ClipItem(item: it, image: nil)
+            if it.t == .image, let f = it.file, let data = try? Data(contentsOf: store.imageURL(boardID, f)) {
+                clip.image = data
+                if sel.count == 1, let img = UIImage(data: data) { pasteItems[UTType.png.identifier] = img.pngData() ?? data }
+            }
+            return clip
         }
-        if let text = it.text, !text.isEmpty { pasteItems[UTType.utf8PlainText.identifier] = text }
-        if let data = try? JSONEncoder().encode([payload]) { pasteItems[ClipItem.type] = data }
+        let texts = sel.compactMap(\.text).filter { !$0.isEmpty }
+        if !texts.isEmpty { pasteItems[UTType.utf8PlainText.identifier] = texts.joined(separator: "\n\n") }
+        if let data = try? JSONEncoder().encode(payload) { pasteItems[ClipItem.type] = data }
         UIPasteboard.general.setItems([pasteItems])
     }
 
@@ -620,12 +797,17 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         let pb = UIPasteboard.general
         let c = world ?? visibleCenterWorld
         if let data = pb.data(forPasteboardType: ClipItem.type), let clips = try? JSONDecoder().decode([ClipItem].self, from: data) {
+            // Keep the pieces where they were relative to each other, centred on the spot.
+            let box = clips.map(\.item.frame).reduce(CGRect.null) { $0.union($1) }
+            let dx = Double(c.x - box.midX), dy = Double(c.y - box.midY)
+            var groups: [String: String] = [:]
             var new: [BoardItem] = []
             for clip in clips {
                 var it = clip.item
                 it.id = makeID()
-                it.x = Double(c.x) - it.w / 2
-                it.y = Double(c.y) - it.h / 2
+                it.x += dx; it.y += dy
+                it.lk = nil
+                if let g = it.g { it.g = groups[g] ?? { let n = makeID(); groups[g] = n; return n }() }
                 if it.t == .image {
                     guard let d = clip.image else { continue }
                     it.file = store.addImage(to: boardID, data: d, ext: (it.file.map { ($0 as NSString).pathExtension }) ?? "png")
@@ -644,8 +826,9 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(paste(_:)) { return editingID == nil && canPaste }
         if action == #selector(copy(_:)) || action == #selector(cut(_:)) || action == #selector(delete(_:)) {
-            return editingID == nil && selectedID != nil
+            return editingID == nil && !selection.isEmpty
         }
+        if action == #selector(selectAll(_:)) { return editingID == nil && !items.isEmpty }
         return super.canPerformAction(action, withSender: sender)
     }
 
@@ -653,6 +836,7 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
     override func copy(_ sender: Any?) { copySelected() }
     override func cut(_ sender: Any?) { cutSelected() }
     override func delete(_ sender: Any?) { deleteSelected() }
+    override func selectAll(_ sender: Any?) { if mode == .draw { setMode(.select) }; selectAll() }
 
     // MARK: Edit menu
 
@@ -663,55 +847,88 @@ final class BoardCanvas: UIViewController, PKCanvasViewDelegate, PKToolPickerObs
         editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: p))
     }
 
+    private func action(_ title: String, _ symbol: String, destructive: Bool = false, state: UIMenuElement.State = .off,
+                        _ run: @escaping (BoardCanvas) -> Void) -> UIAction {
+        UIAction(title: title, image: UIImage(systemName: symbol), attributes: destructive ? .destructive : [], state: state) { [weak self] _ in
+            if let self = self { run(self) }
+        }
+    }
+
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
                              suggestedActions: [UIMenuElement]) -> UIMenu? {
         let world = worldPoint(menuPoint)
-        guard let it = selectedItem else {
+        let sel = selectedItems
+        guard !sel.isEmpty else {
             var acts: [UIMenuElement] = []
-            if canPaste {
-                acts.append(UIAction(title: "Paste", image: UIImage(systemName: "doc.on.clipboard")) { [weak self] _ in self?.paste(at: world) })
-            }
-            acts.append(UIAction(title: "Note", image: UIImage(systemName: "note.text")) { [weak self] _ in self?.addNote(at: world) })
-            acts.append(UIAction(title: "Text", image: UIImage(systemName: "textformat")) { [weak self] _ in self?.addText(at: world) })
+            if canPaste { acts.append(action("Paste", "doc.on.clipboard") { $0.paste(at: world) }) }
+            acts.append(action("Note", "note.text") { $0.addNote(at: world) })
+            acts.append(action("Text", "textformat") { $0.addText(at: world) })
+            if !items.isEmpty { acts.append(action("Select All", "checkmark.circle") { c in if c.mode == .draw { c.setMode(.select) }; c.selectAll() }) }
             return UIMenu(children: acts)
         }
+        let allLocked = sel.allSatisfy(\.isLocked)
         var acts: [UIMenuElement] = []
-        if views[it.id]?.hasText == true {
-            acts.append(UIAction(title: "Edit", image: UIImage(systemName: "character.cursor.ibeam")) { [weak self] _ in self?.startEditing(it.id) })
+        if allLocked {
+            acts.append(action("Unlock", "lock.open") { $0.setLocked(false) })
+            acts.append(action("Copy", "doc.on.doc") { $0.copySelected() })
+            acts.append(action("Duplicate", "plus.square.on.square") { $0.duplicateSelected() })
+            return UIMenu(children: acts)
         }
-        acts.append(UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.copySelected() })
-        acts.append(UIAction(title: "Cut", image: UIImage(systemName: "scissors")) { [weak self] _ in self?.cutSelected() })
-        acts.append(UIAction(title: "Duplicate", image: UIImage(systemName: "plus.square.on.square")) { [weak self] _ in self?.duplicateSelected() })
-        if it.t != .image {
-            let names = it.t == .note ? Palette.noteNames : Palette.inkNames
+        if sel.count == 1, let it = sel.first, views[it.id]?.hasText == true {
+            acts.append(action("Edit", "character.cursor.ibeam") { $0.startEditing(it.id) })
+        }
+        acts.append(action("Copy", "doc.on.doc") { $0.copySelected() })
+        acts.append(action("Cut", "scissors") { $0.cutSelected() })
+        acts.append(action("Duplicate", "plus.square.on.square") { $0.duplicateSelected() })
+        if sel.count > 1 {
+            if selectionIsGrouped { acts.append(action("Ungroup", "rectangle.3.group.bubble") { $0.ungroupSelected() }) }
+            else { acts.append(action("Group", "rectangle.3.group") { $0.groupSelected() }) }
+            var aligns: [UIMenuElement] = [
+                action("Left", "align.horizontal.left") { $0.align(.left) },
+                action("Centre", "align.horizontal.center") { $0.align(.centre) },
+                action("Right", "align.horizontal.right") { $0.align(.right) },
+                action("Top", "align.vertical.top") { $0.align(.top) },
+                action("Middle", "align.vertical.center") { $0.align(.middle) },
+                action("Bottom", "align.vertical.bottom") { $0.align(.bottom) },
+            ]
+            if sel.count > 2 {
+                aligns.append(action("Spread Across", "distribute.horizontal.center") { $0.align(.spreadAcross) })
+                aligns.append(action("Spread Down", "distribute.vertical.center") { $0.align(.spreadDown) })
+            }
+            acts.append(UIMenu(title: "Align", image: UIImage(systemName: "align.horizontal.left"), children: aligns))
+        }
+        let kinds = Set(sel.map(\.t))
+        if kinds.count == 1, let kind = kinds.first, kind != .image {
+            let names = kind == .note ? Palette.noteNames : Palette.inkNames
+            let current = sel.count == 1 ? sel[0].c : nil
             let colours = names.map { name in
-                UIAction(title: name.capitalized, image: swatch(it.t == .note ? Palette.note(name) : Palette.ink(name)),
-                         state: it.c == name ? .on : .off) { [weak self] _ in self?.setColor(name) }
+                UIAction(title: name.capitalized, image: swatch(kind == .note ? Palette.note(name) : Palette.ink(name)),
+                         state: current == name ? .on : .off) { [weak self] _ in self?.setColor(name) }
             }
             acts.append(UIMenu(title: "Colour", image: UIImage(systemName: "paintpalette"), children: colours))
-        }
-        if it.t == .note || it.t == .text || it.t == .shape {
             let fonts = TextFont.allCases.map { f in
-                UIAction(title: f.label, state: it.textFont == f ? .on : .off) { [weak self] _ in self?.setFont(f) }
+                UIAction(title: f.label, state: sel.count == 1 && sel[0].textFont == f ? .on : .off) { [weak self] _ in self?.setFont(f) }
             }
             acts.append(UIMenu(title: "Font", image: UIImage(systemName: "textformat"), children: fonts))
         }
-        if it.t == .text {
-            acts.append(UIAction(title: "Bigger", image: UIImage(systemName: "textformat.size.larger")) { [weak self] _ in self?.changeTextSize(by: 6) })
-            acts.append(UIAction(title: "Smaller", image: UIImage(systemName: "textformat.size.smaller")) { [weak self] _ in self?.changeTextSize(by: -6) })
+        if sel.count == 1, sel[0].t == .text {
+            acts.append(action("Bigger", "textformat.size.larger") { $0.changeTextSize(by: 6) })
+            acts.append(action("Smaller", "textformat.size.smaller") { $0.changeTextSize(by: -6) })
         }
-        acts.append(UIAction(title: "Bring to Front", image: UIImage(systemName: "square.3.layers.3d.top.filled")) { [weak self] _ in self?.bringToFront() })
-        acts.append(UIAction(title: "Send to Back", image: UIImage(systemName: "square.3.layers.3d.bottom.filled")) { [weak self] _ in self?.sendToBack() })
-        acts.append(UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in self?.deleteSelected() })
+        acts.append(action("Bring to Front", "square.3.layers.3d.top.filled") { $0.bringToFront() })
+        acts.append(action("Send to Back", "square.3.layers.3d.bottom.filled") { $0.sendToBack() })
+        acts.append(action("Lock", "lock") { $0.setLocked(true) })
+        acts.append(action("Delete", "trash", destructive: true) { $0.deleteSelected() })
         return UIMenu(children: acts)
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        guard let it = selectedItem else {
+        let box = selectedItems.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+        guard !box.isNull else {
             let z = canvas.zoomScale
             return CGRect(x: menuPoint.x * z, y: menuPoint.y * z, width: 1, height: 1)
         }
-        let f = it.frame.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin)
+        let f = box.offsetBy(dx: BoardCanvas.origin, dy: BoardCanvas.origin)
         let z = canvas.zoomScale
         return CGRect(x: f.minX * z, y: f.minY * z, width: f.width * z, height: f.height * z)
     }

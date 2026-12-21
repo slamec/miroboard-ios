@@ -137,6 +137,8 @@ struct BoardItem: Codable, Identifiable, Equatable {
     var s: ShapeKind?       // shape kind
     var file: String?       // photo file name inside the board folder
     var cut: Bool?          // photo with transparent background
+    var g: String?          // group: items with the same value are selected and moved together
+    var lk: Bool?           // locked: can't be moved, resized or deleted until unlocked
 
     init(id: String = makeID(), t: ItemKind, frame: CGRect, c: String? = nil, text: String? = nil) {
         self.id = id; self.t = t
@@ -149,6 +151,7 @@ struct BoardItem: Codable, Identifiable, Equatable {
         set { x = Double(newValue.minX); y = Double(newValue.minY); w = Double(newValue.width); h = Double(newValue.height) }
     }
     var fontSize: CGFloat { CGFloat(fs ?? 26) }
+    var isLocked: Bool { lk == true }
     var textFont: TextFont { ff ?? .sans }
 }
 
