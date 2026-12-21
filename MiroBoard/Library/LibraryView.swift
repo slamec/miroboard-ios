@@ -23,6 +23,7 @@ struct LibraryView: View {
     @State private var renamingBoard: BoardMeta?
     @State private var renamingFolder: Folder?
     @State private var creatingFolder = false
+    @State private var newFolderParent: String?
     @State private var nameField = ""
     @State private var deletingBoard: BoardMeta?
     @State private var deletingFolder: Folder?
@@ -64,7 +65,7 @@ struct LibraryView: View {
             Button("Cancel", role: .cancel) {}
             Button(renamingFolder == nil ? "Create" : "Rename") {
                 if let f = renamingFolder { store.renameFolder(f.id, to: nameField) }
-                else { let f = store.createFolder(nameField); filter = .folder(f.id) }
+                else { let f = store.createFolder(nameField, in: newFolderParent); filter = .folder(f.id) }
             }
         }
         .confirmationDialog("Delete this board?", isPresented: Binding(get: { deletingBoard != nil }, set: { if !$0 { deletingBoard = nil } }),
@@ -105,17 +106,10 @@ struct LibraryView: View {
                     .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: nil) }
             }
             Section("Folders") {
-                ForEach(store.folders) { f in
-                    Label(f.name, systemImage: "folder")
-                        .badge(store.count(.folder(f.id)))
-                        .tag(LibraryFilter.folder(f.id))
-                        .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: f.id) }
-                        .contextMenu {
-                            Button { nameField = f.name; renamingFolder = f } label: { Label("Rename", systemImage: "pencil") }
-                            Button(role: .destructive) { deletingFolder = f } label: { Label("Delete Folder", systemImage: "trash") }
-                        }
+                OutlineGroup(store.folderTree(), children: \.children) { node in
+                    folderRow(node.folder)
                 }
-                Button { nameField = ""; creatingFolder = true } label: {
+                Button { nameField = ""; newFolderParent = nil; creatingFolder = true } label: {
                     Label("New Folder", systemImage: "folder.badge.plus")
                 }
                 .accessibilityIdentifier("newFolder")
@@ -162,6 +156,39 @@ struct LibraryView: View {
         }
     }
 
+    private func folderRow(_ f: Folder) -> some View {
+        Label {
+            Text(f.name)
+        } icon: {
+            Image(systemName: "folder.fill").foregroundStyle(Color(uiColor: f.tint))
+        }
+        .badge(store.count(.folder(f.id)))
+        .tag(LibraryFilter.folder(f.id))
+        .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: f.id) }
+        .contextMenu { folderMenu(f) }
+    }
+
+    @ViewBuilder private func folderMenu(_ f: Folder) -> some View {
+        Button { nameField = ""; newFolderParent = f.id; creatingFolder = true } label: { Label("New Folder Inside", systemImage: "folder.badge.plus") }
+        Button { nameField = f.name; renamingFolder = f } label: { Label("Rename", systemImage: "pencil") }
+        Menu {
+            Button { store.setFolderColor(f.id, nil) } label: { Label("Default", systemImage: f.color == nil ? "checkmark" : "circle") }
+            ForEach(Palette.inkNames, id: \.self) { c in
+                Button { store.setFolderColor(f.id, c) } label: { Label(c.capitalized, systemImage: f.color == c ? "checkmark" : "circle.fill") }
+            }
+        } label: { Label("Colour", systemImage: "paintpalette") }
+        Menu {
+            Button { store.moveFolder(f.id, into: nil) } label: { Label("Top Level", systemImage: f.parent == nil ? "checkmark" : "tray.full") }
+            let blocked = store.descendants(of: f.id)
+            ForEach(store.flatFolders().filter { !blocked.contains($0.id) }) { item in
+                Button { store.moveFolder(f.id, into: item.id) } label: {
+                    Label(item.indentedName, systemImage: f.parent == item.id ? "checkmark" : "folder")
+                }
+            }
+        } label: { Label("Move to", systemImage: "folder") }
+        Button(role: .destructive) { deletingFolder = f } label: { Label("Delete Folder", systemImage: "trash") }
+    }
+
     private func moveBoards(_ ids: [String], to folder: String?) -> Bool {
         for id in ids where store.board(id) != nil { store.move(id, to: folder) }
         return !ids.isEmpty
@@ -186,8 +213,33 @@ struct LibraryView: View {
 
     private var grid: some View {
         let list = store.boards(for: current, search: search, sort: sort)
+        let subs = search.isEmpty ? store.subfolders(of: currentFolderID).filter { _ in current != .unfiled } : []
         return ScrollView {
-            if list.isEmpty {
+            if !subs.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 180), spacing: 12)], spacing: 12) {
+                    ForEach(subs) { f in
+                        Button { filter = .folder(f.id) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "folder.fill").font(.title2).foregroundStyle(Color(uiColor: f.tint))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(f.name).font(.headline).lineLimit(1)
+                                    Text("\(store.count(.folder(f.id))) boards").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .dropDestination(for: String.self) { ids, _ in moveBoards(ids, to: f.id) }
+                        .contextMenu { folderMenu(f) }
+                        .accessibilityIdentifier("folder-\(f.name)")
+                    }
+                }
+                .padding(.horizontal, sizeClass == .compact ? 16 : 24)
+                .padding(.top, 16)
+            }
+            if list.isEmpty && subs.isEmpty {
                 emptyState.padding(.top, 80)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 150 : 210, maximum: 300), spacing: sizeClass == .compact ? 16 : 22)],
@@ -225,8 +277,10 @@ struct LibraryView: View {
         Button { nameField = b.name; renamingBoard = b } label: { Label("Rename", systemImage: "pencil") }
         Menu {
             Button { store.move(b.id, to: nil) } label: { Label("Unfiled", systemImage: b.folder == nil ? "checkmark" : "tray") }
-            ForEach(store.folders) { f in
-                Button { store.move(b.id, to: f.id) } label: { Label(f.name, systemImage: b.folder == f.id ? "checkmark" : "folder") }
+            ForEach(store.flatFolders()) { item in
+                Button { store.move(b.id, to: item.id) } label: {
+                    Label(item.indentedName, systemImage: b.folder == item.id ? "checkmark" : "folder")
+                }
             }
         } label: { Label("Move to", systemImage: "folder") }
         Button {

@@ -151,11 +151,74 @@ final class LibraryStore: ObservableObject {
     // MARK: Folders
 
     @discardableResult
-    func createFolder(_ name: String) -> Folder {
-        let f = Folder(name: name.isEmpty ? "New folder" : name)
+    func createFolder(_ name: String, in parent: String? = nil) -> Folder {
+        let f = Folder(name: name.isEmpty ? "New folder" : name, parent: parent, color: folder(parent)?.color)
         folders.append(f)
         saveLibrary()
         return f
+    }
+
+    /// Folders directly inside `parent` (nil = top level), by name.
+    func subfolders(of parent: String?) -> [Folder] {
+        folders.filter { $0.parent == parent || (parent == nil && $0.parent != nil && folder($0.parent) == nil) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The folder tree for the sidebar.
+    func folderTree(_ parent: String? = nil) -> [FolderNode] {
+        subfolders(of: parent).map { f in
+            let kids = folderTree(f.id)
+            return FolderNode(folder: f, children: kids.isEmpty ? nil : kids)
+        }
+    }
+
+    /// The folder and everything inside it, at any depth.
+    func descendants(of id: String) -> Set<String> {
+        var out: Set<String> = [id]
+        var frontier = [id]
+        while let next = frontier.popLast() {
+            for f in folders where f.parent == next && !out.contains(f.id) { out.insert(f.id); frontier.append(f.id) }
+        }
+        return out
+    }
+
+    /// "Work › Clients" for a folder.
+    func path(_ id: String?) -> String {
+        var names: [String] = []
+        var cur = folder(id)
+        var guardCount = 0
+        while let f = cur, guardCount < 20 { names.insert(f.name, at: 0); cur = folder(f.parent); guardCount += 1 }
+        return names.joined(separator: " › ")
+    }
+
+    /// Every folder with its depth, in tree order (for "Move to" menus).
+    struct FlatFolder: Identifiable {
+        let folder: Folder
+        let depth: Int
+        var id: String { folder.id }
+        var indentedName: String { String(repeating: "   ", count: depth) + folder.name }
+    }
+
+    func flatFolders() -> [FlatFolder] {
+        var out: [FlatFolder] = []
+        func walk(_ parent: String?, _ depth: Int) {
+            for f in subfolders(of: parent) { out.append(FlatFolder(folder: f, depth: depth)); walk(f.id, depth + 1) }
+        }
+        walk(nil, 0)
+        return out
+    }
+
+    func moveFolder(_ id: String, into parent: String?) {
+        guard let i = folders.firstIndex(where: { $0.id == id }) else { return }
+        if let p = parent, descendants(of: id).contains(p) { return }   // never into itself
+        folders[i].parent = parent
+        saveLibrary()
+    }
+
+    func setFolderColor(_ id: String, _ color: String?) {
+        guard let i = folders.firstIndex(where: { $0.id == id }) else { return }
+        folders[i].color = color
+        saveLibrary()
     }
 
     func renameFolder(_ id: String, to name: String) {
@@ -164,10 +227,12 @@ final class LibraryStore: ObservableObject {
         saveLibrary()
     }
 
-    /// Removes the folder; its boards stay, unfiled.
+    /// Removes the folder; its boards and subfolders move up to the folder it was in.
     func deleteFolder(_ id: String) {
+        let parent = folder(id)?.parent
         folders.removeAll { $0.id == id }
-        for i in boards.indices where boards[i].folder == id { boards[i].folder = nil }
+        for i in folders.indices where folders[i].parent == id { folders[i].parent = parent }
+        for i in boards.indices where boards[i].folder == id { boards[i].folder = parent }
         saveLibrary()
     }
 

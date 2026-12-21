@@ -8,6 +8,15 @@ enum DemoContent {
         let work = store.createFolder("Work")
         let home = store.createFolder("Home")
         let travel = store.createFolder("Travel")
+        store.setFolderColor(work.id, "blue")
+        store.setFolderColor(home.id, "green")
+        store.setFolderColor(travel.id, "orange")
+        let clients = store.createFolder("Clients", in: work.id)
+        store.createFolder("Team", in: work.id)
+        make(store, "Client workshop", folder: clients.id, items: [
+            text(-300, -200, 600, "Client workshop", size: 34),
+            note(-300, -120, "purple", "Agenda\n1. Goals\n2. Ideas\n3. Next steps"),
+        ], ink: [])
 
         // Created oldest first, so the library shows them newest first.
         make(store, "Sketchbook", folder: nil, items: [

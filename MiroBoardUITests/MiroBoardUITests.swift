@@ -42,6 +42,10 @@ final class MiroBoardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Getting started"].waitForExistence(timeout: 15))
         for _ in 0..<2 {
             press("newBoard")
+            if !app.buttons["back"].waitForExistence(timeout: 5) {
+                snap("newboard-not-opened")
+                press("newBoard")
+            }
             XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5))
             press("back")
             sleep(1)

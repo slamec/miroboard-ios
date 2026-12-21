@@ -7,10 +7,21 @@ struct Folder: Codable, Identifiable, Hashable {
     var id: String
     var name: String
     var created: Double
+    var parent: String?     // the folder this one sits in (nil = top level)
+    var color: String?      // ink colour name for the folder icon
 
-    init(id: String = makeID(), name: String, created: Double = nowMillis()) {
-        self.id = id; self.name = name; self.created = created
+    init(id: String = makeID(), name: String, created: Double = nowMillis(), parent: String? = nil, color: String? = nil) {
+        self.id = id; self.name = name; self.created = created; self.parent = parent; self.color = color
     }
+
+    var tint: UIColor { color.map { Palette.ink($0) } ?? Palette.accent }
+}
+
+/// A folder with its subfolders, for the sidebar tree.
+struct FolderNode: Identifiable, Hashable {
+    let folder: Folder
+    let children: [FolderNode]?
+    var id: String { folder.id }
 }
 
 enum BoardBackground: String, Codable, CaseIterable, Identifiable {

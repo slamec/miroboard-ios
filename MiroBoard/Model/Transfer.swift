@@ -22,7 +22,12 @@ enum Transfer {
             if let bg = b.bg { m["bg"] = bg.rawValue }
             metaBoards.append(m)
         }
-        let folders: [[String: Any]] = store.folders.map { ["id": $0.id, "name": $0.name, "created": $0.created] }
+        let folders: [[String: Any]] = store.folders.map { f in
+            var o: [String: Any] = ["id": f.id, "name": f.name, "created": f.created]
+            if let p = f.parent { o["parent"] = p }
+            if let c = f.color { o["color"] = c }
+            return o
+        }
         let root: [String: Any] = ["app": "MiroBoard", "kind": "backup", "v": 1, "at": nowMillis(),
                                    "meta": ["folders": folders, "boards": metaBoards], "boards": boardsOut]
         let data = try JSONSerialization.data(withJSONObject: root)
@@ -104,7 +109,8 @@ enum Transfer {
         var result = RestoreResult()
         for f in meta["folders"] as? [[String: Any]] ?? [] {
             guard let id = f["id"] as? String else { continue }
-            store.addFolderIfMissing(Folder(id: id, name: f["name"] as? String ?? "Folder", created: num(f["created"]) ?? nowMillis()))
+            store.addFolderIfMissing(Folder(id: id, name: f["name"] as? String ?? "Folder", created: num(f["created"]) ?? nowMillis(),
+                                            parent: f["parent"] as? String, color: f["color"] as? String))
         }
         for b in meta["boards"] as? [[String: Any]] ?? [] {
             guard let id = b["id"] as? String, let raw = boards[id] as? [[String: Any]] else { continue }
