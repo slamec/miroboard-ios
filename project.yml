@@ -19,7 +19,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.kopecky.miroboard
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) STORE"
+        # Add STORE here to turn on the free limit and the one-time unlock (see Store/Unlock.swift).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

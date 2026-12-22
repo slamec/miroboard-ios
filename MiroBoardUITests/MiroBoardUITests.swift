@@ -49,8 +49,8 @@ final class MiroBoardUITests: XCTestCase {
         }
     }
 
-    /// After the free boards, making another one asks to unlock.
-    func testFreeLimit() throws {
+    /// The app is free: there is no limit on boards and no purchase screen.
+    func testNoBoardLimit() throws {
         launch([])
         XCTAssertTrue(app.staticTexts["Getting started"].waitForExistence(timeout: 15))
         for _ in 0..<2 {
@@ -64,10 +64,11 @@ final class MiroBoardUITests: XCTestCase {
             sleep(1)
         }
         press("newBoard")
-        XCTAssertTrue(app.staticTexts["Unlock unlimited boards"].waitForExistence(timeout: 5), "unlock sheet shown")
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5), "a fourth board opens")
+        XCTAssertFalse(app.staticTexts["Unlock unlimited boards"].exists, "no purchase screen")
+        press("back")
         sleep(1)
-        snap("unlock")
-        XCTAssertFalse(app.buttons["back"].exists, "no fourth board was made")
+        XCTAssertFalse(app.buttons["freeVersion"].exists, "no free-version banner")
     }
 
     private func snap(_ name: String) {

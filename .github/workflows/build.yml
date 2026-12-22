@@ -23,7 +23,7 @@ jobs:
             only: ""
           - device: iphone
             prefer: "Pro Max|Plus|iPhone"
-            only: "-only-testing:MiroBoardUITests/MiroBoardUITests/testStoreScreenshots -only-testing:MiroBoardUITests/MiroBoardUITests/testFreeLimit"
+            only: "-only-testing:MiroBoardUITests/MiroBoardUITests/testStoreScreenshots -only-testing:MiroBoardUITests/MiroBoardUITests/testNoBoardLimit"
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
